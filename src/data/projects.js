@@ -97,133 +97,163 @@ L'ensemble a été livré sous forme de notebook Jupyter exporté en HTML, perme
   },
   {
     id: 'project-2',
-    title: 'Détection de Fraudes Bancaires',
-    shortDescription: 'Pipeline ML complet pour détecter les transactions frauduleuses sur un dataset fortement déséquilibré',
-    fullDescription: `La fraude bancaire coûte des milliards chaque année et pourtant, moins de 0.2 % des transactions sont frauduleuses. C'est précisément ce paradoxe qui rend le problème si difficile et si intéressant.
+    title: 'Détection de Fraude Bancaire — Calibration, Coût et Dérive',
+    shortDescription: 'Détection de fraude construite comme en production bancaire : split chronologique, probabilités calibrées, décision au coût en euros, monitoring de dérive. Un benchmark contrôlé (2 modèles × 4 stratégies, même budget Optuna, bootstrap apparié) montre que SMOTE n\'améliore pas la PR-AUC et gonfle les probabilités ×27.',
+    fullDescription: `Moins de 0,2 % des transactions sont frauduleuses. La réponse réflexe à ce déséquilibre, c'est SMOTE : fabriquer des fraudes synthétiques jusqu'à équilibrer les classes. La première version de ce projet faisait exactement ça, avec un split aléatoire, un seuil fixé à 0,5 et un test de Kolmogorov-Smirnov par p-value pour le drift. Cette version 2 remet chacun de ces choix en question, mesures à l'appui.
 
-Un modèle naïf qui prédit "légitime" à chaque transaction affiche 99.8 % d'accuracy. Et détecte zéro fraude. Ce projet part de ce constat pour construire quelque chose d'utile : une pipeline ML professionnelle qui sait quoi optimiser, et pourquoi.
+Le pipeline est construit comme il le serait en banque. Split chronologique 70/15/15 (on entraîne sur le passé, on teste sur les 6 dernières heures), tout le prétraitement dans un Pipeline scikit-learn, hyper-paramètres optimisés par Optuna sur la validation, probabilités calibrées (Platt), et seuil de décision choisi pour minimiser un coût réel : le montant des fraudes manquées plus 5 € par alerte à vérifier. Le test n'est jamais utilisé pour décider quoi que ce soit.
 
-Trois modèles sont entraînés et comparés Random Forest, Régression Logistique, XGBoost sur un split stratifié 70/15/15 conçu pour préserver la distribution rare des fraudes. Le déséquilibre des classes est traité en amont avec SMOTE, et la sélection finale du meilleur modèle repose sur la PR-AUC, la métrique de référence quand les classes sont asymétriques.
+Le cœur du projet est une expérience contrôlée : régression logistique et XGBoost, chacun avec quatre stratégies (aucun rééquilibrage, pondération class_weight / scale_pos_weight, SMOTE, sous-échantillonnage), même budget de 50 essais Optuna, 5 graines, puis bootstrap apparié sur le test. Résultat : SMOTE ne gagne rien en classement (Δ PR-AUC −0,013 [−0,043 ; +0,012]), multiplie la probabilité moyenne prédite par 27 et coûte 7 fois plus cher dès qu'on utilise la probabilité pour décider. Nuance honnête : si l'on règle seulement un seuil sur la validation, SMOTE n'est pas pénalisé, puisqu'il préserve l'ordre des scores. Il coûte simplement plus de calcul et une étape de calibration pour revenir au point de départ.
 
-Mais le projet va plus loin : il intègre une détection de data drift par test de Kolmogorov-Smirnov. Si les nouvelles données s'éloignent significativement de la distribution d'entraînement, le système le signale et propose un réentraînement parce qu'un bon modèle d'aujourd'hui peut devenir obsolète demain.
-
-L'ensemble est accessible via une interface web interactive : import de données, visualisations EDA, lancement de la pipeline en live, évaluation sur de nouveaux datasets, et analyse du drift feature par feature.`,
-    image: '/images/projects/fraud-detection.svg',
-    technologies: ['Python', 'FastAPI', 'Scikit-learn', 'XGBoost', 'imbalanced-learn', 'React', 'Tailwind CSS', 'Pandas', 'SciPy'],
+Le projet se termine sur la mise en production : une simulation de 30 jours montre que la dérive des données et la dérive du concept ne se détectent pas avec les mêmes outils, et l'application web recommande l'action adaptée à chaque signal (investiguer, recalibrer ou réentraîner).`,
+    image: '/images/projects/fraud-card.png',
+    technologies: ['Python', 'Scikit-learn', 'XGBoost', 'Optuna', 'imbalanced-learn', 'SciPy', 'FastAPI', 'React', 'Tailwind CSS', 'pytest'],
     category: 'Machine Learning',
     githubUrl: 'https://github.com/elafortune/credit_card_fraud',
     liveUrl: 'https://credit-card-fraud-ou77.onrender.com',
-    date: '2024-06',
+    date: '2026-11',
     featured: true,
     outcomes: [
-      'Comparaison automatique de 3 modèles (Random Forest, LogReg, XGBoost) avec hyperparameter search',
-      'Gestion du déséquilibre extrême (0.17 % de fraudes) via SMOTE',
-      'Détection de data drift par KS-test avec recommandation de réentraînement',
-      'Interface complète : EDA, entraînement live, évaluation et réapprentissage'
+      'Modèle retenu (XGBoost sans rééquilibrage + calibration Platt + seuil au coût) : PR-AUC 0,760, ROC-AUC 0,978, probabilité moyenne prédite = 1,02 × le taux réel, sur un test chronologique jamais utilisé pour décider',
+      'Coût sur le test : 2 702 € contre 6 169 € sans modèle (−56 %), avec un rappel de 75 % pour une précision de 59 % (66 alertes sur 42 559 transactions)',
+      'SMOTE sans gain de classement (Δ PR-AUC −0,013, IC 95 % [−0,043 ; +0,012]) mais probabilités ×27, Brier ×14 et 18 734 € de coût avec la règle de décision de Bayes, soit 3 fois pire que de ne pas avoir de modèle',
+      'La pondération n\'est pas neutre non plus : class_weight="balanced" sur la régression logistique est la pire configuration (probabilités ×90, PR-AUC −0,07)',
+      'Simulation de 30 jours : la dérive de covariables déclenche le PSI (2,03) sans dégrader le rappel, alors que le concept drift fait chuter le rappel de 0,76 à 0,24 sans aucune alerte PSI, seulement détectée sur labels différés (test de Page-Hinkley)',
+      'EDA complète qui a changé la modélisation : 1 081 doublons, fraude ×4,9 la nuit, composantes ACP décorrélées globalement mais corrélées à 0,30 chez les fraudes, et vraie dérive jour-sur-jour confirmée à heure égale',
+      'Application web : étude interactive, entraînement configurable, scoring calibré, monitoring avec dérives injectables et recommandation, 18 tests dont API'
     ],
-    challenges: `Optimiser le recall sans sacrifier la précision sur 284 807 transactions à 0.17 % de fraudes.
-    Construire une détection de drift générique applicable à n'importe quel nouveau dataset avec les mêmes colonnes.
-    Gérer l'état de la pipeline ML côté serveur de manière thread-safe pour l'interface live.`,
+    challenges: `Le premier piège était le split. Le jeu couvre 48 heures : un split aléatoire mélange passé et futur et masque toute dérive. Avec un split chronologique, il ne reste que 52 fraudes dans le test, si bien que l'intervalle de confiance d'une PR-AUC fait ±0,12. Comparer des stratégies sur des chiffres bruts n'aurait donc rien prouvé. D'où le bootstrap apparié : les stratégies sont comparées sur les mêmes transactions rééchantillonnées, ce qui rend visibles des écarts que des intervalles indépendants noieraient.
+
+Le deuxième piège était dans mes propres conclusions. Dans l'EDA, le PSI de V1 valait 1,01 entre train et test, et le test ne couvre que 18 h–24 h : j'ai supposé un effet d'heure. Le contrôle à heure égale (mêmes heures la veille) a donné un PSI encore plus élevé, 1,63 : c'était une vraie dérive. Même chose dans la simulation : la correction de prior de Saerens améliore bien la calibration globale et la log-loss, mais pas le Brier, dominé par les fraudes manquées. Depuis, les textes des rapports sont générés à partir des chiffres pour ne plus pouvoir affirmer autre chose que ce que montrent les données.
+
+Le dernier défi était de rester honnête sur SMOTE. Le résultat le plus simple à vendre, « SMOTE dégrade tout », est faux : avec un seuil réglé sur la validation, XGBoost + SMOTE coûte même 34 € de moins que la référence sur le test (−1,3 %). L'argument solide est ailleurs : aucun gain, des probabilités inutilisables sans correction, et 2,2 fois plus de temps d'entraînement.`,
     research: {
-      interest: `La fraude bancaire est un domaine dans lequel les méthodes et les métriques classiques de machine learning ne suffisent pas. En effet le premier problème provient des données : les datasets sont disproportionnés car le nombre de cas de fraudes est négligeable par rapport au nombre de transactions valides. Avec 0.17 % de transactions frauduleuses sur 284 807 enregistrements, un modèle naïf va naturellement prédire avec 99.83 % d'accuracy à cause de la répartition du dataset actuelle. Cependant cela ne veut pas dire qu'il est capable de détecter correctement les fraudes les rares fois où elles se passent. L'idée de ce projet est de pouvoir trouver une méthode pour régler le déséquilibre du dataset et avoir une métrique claire permettant d'évaluer le modèle sur la détection de fraude.
-Métrique : l'objectif n'est pas l'accuracy, c'est le recall sur la classe minoritaire car elle met en avant la part de faux négatifs. Dans le contexte de détection de fraude manquer une fraude (un faux négatif) coûte bien plus cher qu'un faux positif. Cette asymétrie de coût nous pousse à choisir une métrique d'évaluation qui prend cela en compte, cela va aussi influencer notre choix de modèle. Et comme les patterns de fraude évoluent dans le temps, un mécanisme de détection de data drift est intégré pour alerter quand le modèle commence à devenir obsolète.`,
+      interest: `En fraude, trois questions se mélangent souvent. Le modèle classe-t-il les fraudes en premier (classement, PR-AUC) ? Ses probabilités sont-elles justes (calibration : une transaction notée 2 % est-elle frauduleuse 2 fois sur 100) ? Et où placer le seuil pour minimiser ce que la banque paie (décision) ? Les méthodes de rééquilibrage sont présentées comme des solutions au déséquilibre, mais elles n'agissent que sur la première question, tout en dégradant la deuxième.
+
+La position défendue ici, et vérifiée par l'expérience : le déséquilibre est un problème de décision, pas de données. On apprend sur les vraies proportions, on calibre, et on place le seuil là où le coût métier est minimal. La seconde moitié du projet traite ce qui se passe après le déploiement : les fraudeurs s'adaptent, la population change, et un bon modèle d'aujourd'hui peut devenir mauvais sans qu'aucune variable ne bouge.`,
       formulas: [
         {
-          name: 'SMOTE Oversampling synthétique de la classe minoritaire',
-          latex: 'x_{\\text{new}} = x_i + \\lambda \\cdot (\\tilde{x}_{nn} - x_i), \\quad \\lambda \\sim \\mathcal{U}[0,1]',
-          description: `L'algorithme SMOTE (Synthetic Minority Over-sampling Technique) est une méthode classique pour résoudre le problème de déséquilibre de classes dans un dataset. Contrairement à la simple duplication des exemples existants qui ne ferait qu'amplifier le surapprentissage SMOTE génère de nouveaux exemples synthétiques inspirés des exemples minoritaires existants.
+          name: 'Pourquoi le rééquilibrage fausse les probabilités',
+          latex: '\\frac{p\'}{1-p\'} \\approx \\frac{p}{1-p} \\cdot \\frac{\\pi\' / (1-\\pi\')}{\\pi / (1-\\pi)}',
+          description: `SMOTE crée un point synthétique sur le segment entre une fraude $x_i$ et l'une de ses voisines : $x_{\\text{new}} = x_i + \\lambda(\\tilde{x}_{nn} - x_i)$, $\\lambda \\sim \\mathcal{U}[0,1]$. Ce faisant, il remplace la proportion réelle de fraudes $\\pi$ (0,18 % en entraînement) par une proportion artificielle $\\pi'$.
 
-Éléments de la formule : $x_{\\text{new}}$ est le nouveau point synthétique généré, sous forme d'un vecteur de caractéristiques ; $x_i$ est un point de la classe minoritaire tiré aléatoirement dans le dataset ; $\\tilde{x}_{nn}$ est l'un des $k$ plus proches voisins de $x_i$, également de la classe minoritaire ; $\\lambda$ est un scalaire aléatoire uniforme dans $[0, 1]$.
-
-Génération du point synthétique : on sélectionne $x_i$, puis on calcule ses $k$ plus proches voisins par distance euclidienne et on en choisit un aléatoirement, $\\tilde{x}_{nn}$. Le vecteur $(\\tilde{x}_{nn} - x_i)$ pointe de $x_i$ vers $\\tilde{x}_{nn}$. Multiplié par $\\lambda \\in [0, 1]$, il positionne $x_{\\text{new}}$ sur le segment entre ces deux points : si $\\lambda = 0$, on retombe sur $x_i$ ; si $\\lambda = 1$, on obtient $\\tilde{x}_{nn}$ ; pour toute valeur intermédiaire, $x_{\\text{new}}$ est un nouveau point synthétique plausible situé entre un exemple de fraude existant et l'un de ses plus proches voisins.`
+Un modèle qui apprend sur $\\pi'$ apprend un faux a priori : en première approximation, ses cotes $p'/(1-p')$ sont celles du vrai modèle multipliées par le rapport des cotes a priori. Avec le ratio de 0,25 retenu par Optuna, ce facteur vaut environ 136. On observe sur le test une probabilité moyenne prédite égale à 27 fois le taux réel. Le classement est préservé (la transformation est monotone), mais la probabilité ne veut plus rien dire. L'EDA ajoute un argument : les fraudes sont fortement corrélées entre elles (V17–V18 : 0,97), et l'interpolation linéaire de SMOTE ignore cette structure.`
         },
         {
-          name: 'PR-AUC Métrique de référence sur classes déséquilibrées',
-          latex: '\\text{PR-AUC} = \\int_0^1 \\text{Precision}(R)\\,dR \\approx \\sum_{i} P_i \\cdot \\Delta R_i',
-          description: `Pour chaque transaction, le modèle produit une probabilité de fraude comprise entre $0$ et $1$. Cette probabilité est comparée à un seuil de décision $\\theta$ : si $P(\\text{fraude}) > \\theta$, la transaction est classée frauduleuse. Par défaut, $\\theta = 0.5$.
+          name: 'Brier score et calibration de Platt',
+          latex: '\\text{BS} = \\frac{1}{n}\\sum_{i=1}^{n}(p_i - y_i)^2, \\qquad p_{\\text{cal}} = \\sigma\\big(a \\cdot \\operatorname{logit}(p) + b\\big)',
+          description: `Le Brier score est l'erreur quadratique moyenne entre probabilité prédite et réalité : il pénalise à la fois un mauvais classement et une mauvaise calibration. Sur XGBoost, il passe de 0,40 ×10⁻³ sans rééquilibrage à 5,54 ×10⁻³ avec SMOTE.
 
-Pour tracer la courbe, on fait varier $\\theta$ continûment de $1$ à $0$. À chaque valeur de seuil, on recalcule la $\\text{Précision}$ (parmi les transactions prédites frauduleuses, quelle fraction l'est vraiment ?) et le $\\text{Recall}$ (parmi toutes les fraudes réelles, quelle fraction a été détectée ?). Chaque paire $(\\text{Recall}, \\text{Précision})$ forme un point de la courbe PR. En faisant glisser $\\theta$ sur tout l'intervalle $[0, 1]$, on obtient l'ensemble des points qui composent la courbe et l'intégrale $\\sum_i P_i \\cdot \\Delta R_i$ donne l'aire sous cette courbe, la PR-AUC.`
+La calibration de Platt réajuste les scores avec seulement deux paramètres $a$ et $b$, appris sur la validation (des données que le modèle n'a pas vues). Avec 55 fraudes en validation, elle est plus robuste que la régression isotonique, qui produit des paliers trop ajustés. Après Platt, toutes les stratégies reviennent au même niveau : SMOTE n'a fait qu'introduire une erreur qu'il faut ensuite corriger.`
         },
         {
-          name: 'XGBoost Fonction objectif régularisée',
-          latex: '\\mathcal{L}(\\phi) = \\sum_{i} \\ell(\\hat{y}_i, y_i) + \\sum_{k} \\Omega(f_k), \\quad \\Omega(f) = \\gamma T + \\tfrac{1}{2}\\lambda\\|w\\|^2',
-          description: 'L\'objectif XGBoost pénalise simultanément l\'erreur de prédiction ℓ et la complexité de chaque arbre Ω. T est le nombre de feuilles, w les scores des feuilles, γ et λ les hyperparamètres de régularisation. Le paramètre scale_pos_weight compense le déséquilibre des classes sans SMOTE.'
+          name: 'Règle de décision de Bayes au coût',
+          latex: '\\text{alerte} \\iff P(\\text{fraude} \\mid x) \\cdot \\text{montant} > c_{\\text{revue}}',
+          description: `Si les probabilités sont justes, la décision optimale ne demande aucun seuil à régler : on vérifie une transaction quand la perte attendue (probabilité × montant) dépasse le coût d'une revue manuelle, fixé ici à 5 €. C'est exactement là que la calibration devient décisive. Avec des probabilités brutes, cette règle coûte 2 589 € sans rééquilibrage, mais 18 734 € avec SMOTE, contre 6 169 € sans aucun modèle.
+
+En parallèle, un seuil unique $\\theta$ est choisi sur la validation par un balayage exact de toutes les coupures possibles : $\\theta^* = \\arg\\min_\\theta \\sum_{i:\\, y_i=1,\\, p_i<\\theta} \\text{montant}_i + c_{\\text{revue}} \\cdot \\#\\{p_i \\ge \\theta\\}$.`
         },
         {
-          name: 'Kolmogorov-Smirnov Détection de data drift',
-          latex: 'D_{n,m} = \\sup_{x \\in \\mathbb{R}} \\left|F_{\\text{train}}(x) - F_{\\text{new}}(x)\\right|',
-          description: 'Statistique non-paramétrique mesurant la divergence maximale entre deux distributions cumulatives empiriques. Si p-value < 0.05 sur une feature, le drift est significatif et un réentraînement est recommandé. L\'avantage : aucune hypothèse sur la forme des distributions.'
+          name: 'PSI : stabilité des variables en production',
+          latex: '\\text{PSI} = \\sum_{k=1}^{K} (c_k - r_k)\\,\\ln\\frac{c_k}{r_k}',
+          description: `$r_k$ et $c_k$ sont les proportions d'observations dans le $k$-ième décile de la variable, pour la période de référence et pour le lot courant. Les seuils usuels sont 0,10 (à surveiller) et 0,25 (alerte). La v1 utilisait la p-value du test de Kolmogorov-Smirnov : sur 10⁵ transactions, elle rejette pour des écarts insignifiants et signale presque toutes les variables. La v2 seuille des tailles d'effet : le PSI et la statistique KS $D$ elle-même.
+
+Limite démontrée par la simulation : le PSI mesure $P(X)$, pas $P(y \\mid X)$. Quand des fraudes se déguisent en transactions légitimes, le PSI reste à 0,04 pendant que le rappel chute de 0,76 à 0,24. Une alerte PSI déclenche donc une investigation ; c'est la performance sur labels qui décide d'un réentraînement.`
+        },
+        {
+          name: 'Correction du prior shift (Saerens et al., 2002)',
+          latex: 'p\'(x) = \\frac{p(x)\\,\\frac{\\pi\'}{\\pi}}{p(x)\\,\\frac{\\pi\'}{\\pi} + \\big(1-p(x)\\big)\\,\\frac{1-\\pi\'}{1-\\pi}}',
+          description: `Le taux de fraude n'est pas stable : il passe de 0,184 % sur le train à 0,122 % sur le test. Si seule la proportion $\\pi$ change (et pas le profil des fraudes), les probabilités se corrigent sans réentraîner, en remplaçant l'ancien a priori par le nouveau. Dans la simulation où le taux triple, la correction ramène le rapport probabilité moyenne / taux réel de 0,75 à 0,88 et réduit la log-loss. Elle ne corrige pas le Brier, dominé par les fraudes que le modèle manque.`
         }
       ]
     },
     code: {
       highlights: [
         {
-          title: 'Pipeline d\'entraînement avec split stratifié et SMOTE',
+          title: 'Le rééchantillonnage dans le pipeline, le split dans le temps',
           language: 'python',
-          snippet: `from imblearn.over_sampling import SMOTE
-from sklearn.model_selection import StratifiedShuffleSplit
-from sklearn.ensemble import RandomForestClassifier
-from xgboost import XGBClassifier
+          snippet: `from imblearn.pipeline import Pipeline as ImbPipeline
 
-def build_pipeline(X, y):
-    # Split stratifié 70/15/15 : préserve le taux de fraude dans chaque partition
-    sss = StratifiedShuffleSplit(n_splits=1, test_size=0.30, random_state=42)
-    for train_idx, temp_idx in sss.split(X, y):
-        X_train, X_temp = X.iloc[train_idx], X.iloc[temp_idx]
-        y_train, y_temp = y.iloc[train_idx], y.iloc[temp_idx]
+def temporal_split(df):
+    """70 / 15 / 15 chronologique : train = passé, val = suite, test = plus récent."""
+    df = df.sort_values("Time", kind="stable").reset_index(drop=True)
+    i_val, i_test = int(len(df) * 0.70), int(len(df) * 0.85)
+    parts = df.iloc[:i_val], df.iloc[i_val:i_test], df.iloc[i_test:]
+    return [p.drop(columns="Class") for p in parts], [p["Class"] for p in parts]
 
-    # SMOTE uniquement sur le training set jamais sur val/test
-    smote = SMOTE(random_state=42, k_neighbors=5)
-    X_train_res, y_train_res = smote.fit_resample(X_train, y_train)
-
-    models = {
-        'random_forest': RandomForestClassifier(
-            n_estimators=100, class_weight='balanced', random_state=42
-        ),
-        'xgboost': XGBClassifier(
-            scale_pos_weight=len(y[y==0]) / len(y[y==1]),
-            eval_metric='aucpr'
-        )
-    }
-    return X_train_res, y_train_res, X_temp, y_temp, models`,
-          description: 'Le split stratifié garantit que les 0.17 % de fraudes sont représentées dans chaque partition. SMOTE n\'est appliqué qu\'au training set contaminer le set de validation fausserait l\'évaluation et produirait des métriques artificiellement optimistes.'
+def build_pipeline(model, strategy, params, neg_pos_ratio, seed=0):
+    steps = [("preprocessor", build_preprocessor())]   # heure cyclique, log1p(Amount), scalers
+    if strategy == "smote":                            # n'agit que pendant fit()
+        steps.append(("sampler", SMOTE(sampling_strategy=params["sampling_ratio"],
+                                       k_neighbors=params["k_neighbors"], random_state=seed)))
+    steps.append(("classifier", make_classifier(model, params, strategy, neg_pos_ratio, seed)))
+    return ImbPipeline(steps)`,
+          description: 'Le sampler est une étape du pipeline imblearn : il n\'est appliqué qu\'aux données d\'entraînement, jamais à la validation, au test ou en production. Son ratio et son k sont eux-mêmes optimisés par Optuna, pour que SMOTE ait sa meilleure chance dans la comparaison.'
         },
         {
-          title: 'Détection de drift par test de Kolmogorov-Smirnov',
+          title: 'Seuil coût-optimal exact en O(n log n)',
           language: 'python',
-          snippet: `from scipy.stats import ks_2samp
-import pandas as pd
+          snippet: `def cost_optimal_threshold(y, p, amount, review_cost=5.0):
+    """Coût(k) = review_cost * k + montant des fraudes hors du top-k, pour tout k."""
+    order = np.argsort(-p, kind="stable")
+    p_sorted = p[order]
+    fraud_amt = np.where(y[order] == 1, amount[order], 0.0)
+    k = np.arange(len(p) + 1)
+    caught = np.concatenate([[0.0], np.cumsum(fraud_amt)])
+    cost = review_cost * k + (fraud_amt.sum() - caught)
+    # on ne coupe qu'entre deux scores distincts : les ex aequo partagent la décision
+    valid = np.concatenate([[True], np.r_[p_sorted[1:] != p_sorted[:-1], True]])
+    best_k = int(k[valid][np.argmin(cost[valid])])
+    return np.nextafter(p_sorted[0], np.inf) if best_k == 0 else p_sorted[best_k - 1]`,
+          description: 'Au lieu d\'optimiser un F1 sur une grille de seuils, on minimise directement ce que la banque paie, en évaluant toutes les coupures possibles grâce à une somme cumulée. Un test unitaire vérifie l\'égalité avec une recherche exhaustive.'
+        },
+        {
+          title: 'Monitoring : un signal, une action',
+          language: 'python',
+          snippet: `drift = feature_drift_report(ref["X_ref"], X, feats)        # PSI + KS D, pas de p-value
+k, n = int(y.sum()), len(y)
+lo, hi = wilson_interval(k, n)
+prior_shift = not (lo <= ref["prior_ref"] <= hi)            # taux de fraude hors de l'IC
+rep = full_report(y, p, threshold=model.threshold, amount=X["Amount"].values)
+r_lo, r_hi = wilson_interval(rep["tp"], rep["tp"] + rep["fn"])
+perf_drop = k >= 15 and r_hi < reference["recall"]          # baisse de rappel significative
 
-def detect_drift(
-    X_ref: pd.DataFrame,
-    X_new: pd.DataFrame,
-    threshold: float = 0.05
-) -> dict:
-    results = {'drift_detected': False, 'drifted_features': []}
-
-    for col in X_ref.columns:
-        stat, p_value = ks_2samp(
-            X_ref[col].dropna(),
-            X_new[col].dropna()
-        )
-        if p_value < threshold:
-            results['drift_detected'] = True
-            results['drifted_features'].append({
-                'feature': col,
-                'ks_statistic': round(stat, 4),
-                'p_value': round(p_value, 6),
-                'severity': 'high' if p_value < 0.001 else 'medium'
-            })
-
-    return results`,
-          description: 'Pour chaque feature, le KS-test compare la distribution d\'entraînement à celle des nouvelles données. L\'approche est non-paramétrique : aucune hypothèse de normalité. La sévérité distingue les drifts modérés (p < 0.05) des drifts critiques (p < 0.001) qui nécessitent un réentraînement immédiat.'
+if perf_drop:      recommend("critical", "Concept drift probable : réentraîner")
+if prior_shift:    recommend("warning",  "Prior shift : recalibrer, recalculer le seuil")
+if drift["n_alert"] and not perf_drop:
+    recommend("info", "Dérive de covariables : investiguer, ne pas réentraîner sur un PSI seul")`,
+          description: 'Chaque type de dérive appelle une action différente, et chaque décision repose sur un test statistique (intervalles de Wilson) plutôt que sur un seuil arbitraire. Les tests d\'API vérifient que la dérive de covariables ne déclenche jamais d\'alerte critique et que le concept drift en déclenche une alors que le PSI ne voit rien.'
         }
       ]
     },
     transmission: {
       liveUrl: 'https://credit-card-fraud-ou77.onrender.com',
-      liveDescription: `Interface web complète déployée sur Render. Permet d'importer un dataset CSV, de visualiser l'analyse exploratoire des données, de lancer l'entraînement en live avec comparaison des 3 modèles, d'évaluer les performances sur de nouvelles données, et d'analyser le drift feature par feature avec recommandation de réentraînement.`
+      liveDescription: `Application web déployée sur Render, avec un modèle pré-entraîné chargé au démarrage. L'onglet Étude présente les résultats du benchmark et de la simulation de dérive. Scoring et Monitoring fonctionnent immédiatement sur un lot de démonstration (les 6 dernières heures du dataset, jamais vues par le modèle), dans lequel on peut injecter une dérive de covariables, un concept drift ou un prior shift pour voir quel moniteur réagit et quelle action est recommandée. EDA et Entraînement s'utilisent en important creditcard.csv.`,
+      visualDescription: `Les trois premières figures résument le benchmark sur XGBoost. Le rééquilibrage gonfle les probabilités (jusqu'à ×27 avec SMOTE). Ce gonflement se paie en euros dès qu'on décide avec la probabilité, puis disparaît après calibration. La courbe de fiabilité montre l'écart entre probabilité prédite et taux de fraude observé.
+
+La quatrième figure est la simulation de 30 jours : une ligne par moniteur, une colonne par type de dérive, avec une échelle commune par ligne. Elle montre que le concept drift, le scénario le plus dangereux en fraude, est invisible pour le PSI. La dernière vient de l'EDA : les composantes ACP, décorrélées sur l'ensemble des transactions, sont fortement corrélées entre fraudes.`,
+      images: [
+        {
+          src: '/images/projects/fraud-calibration-in-the-large.png',
+          caption: 'Probabilité moyenne prédite ÷ taux de fraude réel sur le test, avant calibration : ×1,00 sans rééquilibrage, ×27 avec SMOTE (XGBoost), ×90 avec class_weight="balanced" (régression logistique).'
+        },
+        {
+          src: '/images/projects/fraud-business-cost.png',
+          caption: 'Coût métier sur le test (fraudes manquées + 5 € par alerte), selon la politique de décision : seuil réglé sur la validation, règle de Bayes sur probabilités brutes, puis après calibration Platt.'
+        },
+        {
+          src: '/images/projects/fraud-reliability.png',
+          caption: 'Courbe de fiabilité de XGBoost sur le test (bins par décade) : SMOTE et le sous-échantillonnage prédisent des probabilités très supérieures au taux de fraude observé.'
+        },
+        {
+          src: '/images/projects/fraud-drift-monitors.png',
+          caption: 'Simulation de 30 jours : la dérive de covariables déclenche le PSI sans toucher au rappel ; le concept drift fait chuter le rappel sans aucune alerte PSI ; le prior shift se lit sur le taux de fraude et la probabilité moyenne prédite.'
+        },
+        {
+          src: '/images/projects/fraud-eda-correlation.png',
+          caption: 'EDA : |corrélation| entre composantes ACP, quasi nulle sur l\'ensemble des transactions (0,002) mais forte parmi les fraudes (0,30 en moyenne, V17–V18 à 0,97).'
+        }
+      ]
     }
   },
   {

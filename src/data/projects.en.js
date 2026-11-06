@@ -97,133 +97,163 @@ Everything was delivered as a Jupyter notebook exported to HTML, allowing the te
   },
   {
     id: 'project-2',
-    title: 'Bank Fraud Detection',
-    shortDescription: 'Complete ML pipeline to detect fraudulent transactions on a highly imbalanced dataset',
-    fullDescription: `Bank fraud costs billions every year, and yet fewer than 0.2% of transactions are fraudulent. It's precisely this paradox that makes the problem so difficult and so interesting.
+    title: 'Bank Fraud Detection — Calibration, Cost and Drift',
+    shortDescription: 'Fraud detection built the way a bank would run it in production: chronological split, calibrated probabilities, decisions based on cost in euros, drift monitoring. A controlled benchmark (2 models × 4 strategies, same Optuna budget, paired bootstrap) shows that SMOTE does not improve PR-AUC and inflates probabilities ×27.',
+    fullDescription: `Fewer than 0.2% of transactions are fraudulent. The reflex answer to this imbalance is SMOTE: generate synthetic frauds until the classes are balanced. The first version of this project did exactly that, with a random split, a threshold fixed at 0.5 and a Kolmogorov-Smirnov p-value test for drift. This version 2 challenges each of those choices, with measurements.
 
-A naive model that predicts "legitimate" for every transaction scores 99.8% accuracy. And catches zero fraud. This project starts from that observation to build something useful: a professional ML pipeline that knows what to optimize, and why.
+The pipeline is built the way it would be in a bank. Chronological 70/15/15 split (train on the past, test on the last 6 hours), all preprocessing inside a scikit-learn Pipeline, hyperparameters tuned by Optuna on the validation set, calibrated probabilities (Platt), and a decision threshold chosen to minimise a real cost: the amount of missed frauds plus €5 per alert to review. The test set is never used to decide anything.
 
-Three models are trained and compared (Random Forest, Logistic Regression, XGBoost) on a stratified 70/15/15 split designed to preserve the rare fraud distribution. Class imbalance is handled upstream with SMOTE, and the final model selection is based on PR-AUC, the reference metric when classes are asymmetric.
+The core of the project is a controlled experiment: logistic regression and XGBoost, each with four strategies (no rebalancing, class_weight / scale_pos_weight weighting, SMOTE, undersampling), the same budget of 50 Optuna trials, 5 seeds, then a paired bootstrap on the test set. Result: SMOTE gains nothing in ranking (Δ PR-AUC −0.013 [−0.043; +0.012]), multiplies the mean predicted probability by 27 and costs 7 times more as soon as the probability is used to decide. Honest nuance: if you only tune a threshold on the validation set, SMOTE is not penalised, since it preserves the order of scores. It simply costs more compute and a calibration step to get back to where you started.
 
-But the project goes further: it includes data drift detection via the Kolmogorov-Smirnov test. If new data drifts significantly from the training distribution, the system flags it and recommends retraining, because a good model today can become obsolete tomorrow.
-
-The whole system is accessible through an interactive web interface: data import, EDA visualizations, live pipeline runs, evaluation on new datasets, and feature-by-feature drift analysis.`,
-    image: '/images/projects/fraud-detection.svg',
-    technologies: ['Python', 'FastAPI', 'Scikit-learn', 'XGBoost', 'imbalanced-learn', 'React', 'Tailwind CSS', 'Pandas', 'SciPy'],
+The project ends with production concerns: a 30-day simulation shows that data drift and concept drift are not caught by the same tools, and the web app recommends the right action for each signal (investigate, recalibrate or retrain).`,
+    image: '/images/projects/fraud-card.png',
+    technologies: ['Python', 'Scikit-learn', 'XGBoost', 'Optuna', 'imbalanced-learn', 'SciPy', 'FastAPI', 'React', 'Tailwind CSS', 'pytest'],
     category: 'Machine Learning',
     githubUrl: 'https://github.com/elafortune/credit_card_fraud',
     liveUrl: 'https://credit-card-fraud-ou77.onrender.com',
-    date: '2024-06',
+    date: '2026-11',
     featured: true,
     outcomes: [
-      'Automatic comparison of 3 models (Random Forest, LogReg, XGBoost) with hyperparameter search',
-      'Handling extreme imbalance (0.17% fraud) via SMOTE',
-      'Data drift detection via KS-test with retraining recommendation',
-      'Full interface: EDA, live training, evaluation and retraining'
+      'Selected model (XGBoost without rebalancing + Platt calibration + cost-based threshold): PR-AUC 0.760, ROC-AUC 0.978, mean predicted probability = 1.02 × the actual rate, on a chronological test set never used for any decision',
+      'Test cost: €2,702 vs €6,169 without a model (−56%), with 75% recall at 59% precision (66 alerts out of 42,559 transactions)',
+      'SMOTE gives no ranking gain (Δ PR-AUC −0.013, 95% CI [−0.043; +0.012]) but probabilities ×27, Brier ×14 and €18,734 of cost with the Bayes decision rule, 3 times worse than having no model',
+      'Weighting is not neutral either: class_weight="balanced" on logistic regression is the worst configuration (probabilities ×90, PR-AUC −0.07)',
+      '30-day simulation: covariate drift triggers the PSI (2.03) without hurting recall, while concept drift drops recall from 0.76 to 0.24 with no PSI alert at all, caught only on delayed labels (Page-Hinkley test)',
+      'Full EDA that changed the modelling: 1,081 duplicates, fraud ×4.9 at night, PCA components uncorrelated overall but correlated at 0.30 among frauds, and genuine day-over-day drift confirmed at equal hours',
+      'Web app: interactive study, configurable training, calibrated scoring, monitoring with injectable drift and recommendations, 18 tests including API'
     ],
-    challenges: `Optimizing recall without sacrificing precision on 284,807 transactions with 0.17% fraud.
-    Building a generic drift detector applicable to any new dataset with the same columns.
-    Managing the ML pipeline's server-side state in a thread-safe way for the live interface.`,
+    challenges: `The first trap was the split. The dataset covers 48 hours: a random split mixes past and future and hides any drift. With a chronological split, only 52 frauds remain in the test set, so the confidence interval on a PR-AUC is ±0.12. Comparing strategies on raw numbers would have proven nothing. Hence the paired bootstrap: strategies are compared on the same resampled transactions, which reveals differences that independent intervals would drown out.
+
+The second trap was in my own conclusions. In the EDA, V1's PSI was 1.01 between train and test, and the test set only covers 6 pm to midnight: I assumed a time-of-day effect. The control at equal hours (same hours the day before) gave an even higher PSI, 1.63: it was genuine drift. Same in the simulation: Saerens' prior correction does improve overall calibration and log-loss, but not the Brier score, which is dominated by missed frauds. Since then, the report text is generated from the numbers so it can no longer claim anything the data does not show.
+
+The last challenge was staying honest about SMOTE. The easiest result to sell, "SMOTE makes everything worse", is false: with a threshold tuned on validation, XGBoost + SMOTE even costs €34 less than the baseline on the test set (−1.3%). The solid argument lies elsewhere: no gain, probabilities unusable without correction, and 2.2 times more training time.`,
     research: {
-      interest: `Bank fraud is a domain where classical machine learning methods and metrics fall short. The first problem comes from the data: the datasets are highly imbalanced because the number of fraud cases is negligible compared to the number of valid transactions. With 0.17% fraudulent transactions out of 284,807 records, a naive model will naturally predict with 99.83% accuracy simply because of the dataset's current distribution. However, that doesn't mean it can actually detect fraud correctly on the rare occasions it happens. The idea behind this project is to find a method to correct the dataset's imbalance and have a clear metric to evaluate the model on fraud detection.
-Metric: the goal is not accuracy, it's recall on the minority class, because it highlights the share of false negatives. In a fraud detection context, missing a fraud (a false negative) costs far more than a false positive. This cost asymmetry pushes us to choose an evaluation metric that accounts for it, which also influences the choice of model. And since fraud patterns evolve over time, a data drift detection mechanism is built in to alert when the model starts becoming obsolete.`,
+      interest: `In fraud detection, three questions often get mixed up. Does the model rank frauds first (ranking, PR-AUC)? Are its probabilities right (calibration: is a transaction scored at 2% fraudulent 2 times out of 100)? And where should the threshold sit to minimise what the bank pays (decision)? Rebalancing methods are presented as fixes for imbalance, but they only act on the first question, while degrading the second.
+
+The position defended here, and verified experimentally: imbalance is a decision problem, not a data problem. Train on the real proportions, calibrate, and place the threshold where the business cost is lowest. The second half of the project deals with what happens after deployment: fraudsters adapt, the population shifts, and a good model today can turn bad without a single feature moving.`,
       formulas: [
         {
-          name: 'SMOTE (Synthetic Oversampling of the Minority Class)',
-          latex: 'x_{\\text{new}} = x_i + \\lambda \\cdot (\\tilde{x}_{nn} - x_i), \\quad \\lambda \\sim \\mathcal{U}[0,1]',
-          description: `SMOTE (Synthetic Minority Over-sampling Technique) is a classic method for addressing class imbalance in a dataset. Unlike simple duplication of existing examples, which would only amplify overfitting, SMOTE generates new synthetic examples inspired by existing minority-class examples.
+          name: 'Why rebalancing distorts probabilities',
+          latex: '\\frac{p\'}{1-p\'} \\approx \\frac{p}{1-p} \\cdot \\frac{\\pi\' / (1-\\pi\')}{\\pi / (1-\\pi)}',
+          description: `SMOTE creates a synthetic point on the segment between a fraud $x_i$ and one of its neighbours: $x_{\\text{new}} = x_i + \\lambda(\\tilde{x}_{nn} - x_i)$, $\\lambda \\sim \\mathcal{U}[0,1]$. In doing so, it replaces the real fraud proportion $\\pi$ (0.18% in training) with an artificial proportion $\\pi'$.
 
-Elements of the formula: $x_{\\text{new}}$ is the new synthetic point generated, as a feature vector; $x_i$ is a minority-class point randomly drawn from the dataset; $\\tilde{x}_{nn}$ is one of the $k$ nearest neighbors of $x_i$, also from the minority class; $\\lambda$ is a random uniform scalar in $[0, 1]$.
-
-Generating the synthetic point: $x_i$ is selected, then its $k$ nearest neighbors are computed by Euclidean distance and one is chosen at random, $\\tilde{x}_{nn}$. The vector $(\\tilde{x}_{nn} - x_i)$ points from $x_i$ toward $\\tilde{x}_{nn}$. Multiplied by $\\lambda \\in [0, 1]$, it places $x_{\\text{new}}$ on the segment between these two points: if $\\lambda = 0$, we fall back on $x_i$; if $\\lambda = 1$, we get $\\tilde{x}_{nn}$; for any intermediate value, $x_{\\text{new}}$ is a plausible new synthetic point located between an existing fraud example and one of its nearest neighbors.`
+A model trained on $\\pi'$ learns a false prior: to a first approximation, its odds $p'/(1-p')$ are those of the true model multiplied by the ratio of prior odds. With the 0.25 ratio picked by Optuna, that factor is about 136. On the test set, the mean predicted probability is 27 times the actual rate. Ranking is preserved (the transformation is monotonic), but the probability no longer means anything. The EDA adds an argument: frauds are strongly correlated with each other (V17–V18: 0.97), and SMOTE's linear interpolation ignores that structure.`
         },
         {
-          name: 'PR-AUC (Reference Metric for Imbalanced Classes)',
-          latex: '\\text{PR-AUC} = \\int_0^1 \\text{Precision}(R)\\,dR \\approx \\sum_{i} P_i \\cdot \\Delta R_i',
-          description: `For each transaction, the model produces a fraud probability between $0$ and $1$. This probability is compared to a decision threshold $\\theta$: if $P(\\text{fraud}) > \\theta$, the transaction is classified as fraudulent. By default, $\\theta = 0.5$.
+          name: 'Brier score and Platt calibration',
+          latex: '\\text{BS} = \\frac{1}{n}\\sum_{i=1}^{n}(p_i - y_i)^2, \\qquad p_{\\text{cal}} = \\sigma\\big(a \\cdot \\operatorname{logit}(p) + b\\big)',
+          description: `The Brier score is the mean squared error between predicted probability and outcome: it penalises both poor ranking and poor calibration. On XGBoost, it goes from 0.40 ×10⁻³ without rebalancing to 5.54 ×10⁻³ with SMOTE.
 
-To trace the curve, $\\theta$ is varied continuously from $1$ to $0$. At each threshold value, $\\text{Precision}$ is recomputed (of the transactions predicted fraudulent, what fraction truly are?) along with $\\text{Recall}$ (of all actual frauds, what fraction was detected?). Each pair $(\\text{Recall}, \\text{Precision})$ forms one point of the PR curve. Sweeping $\\theta$ across the whole $[0, 1]$ interval yields the set of points making up the curve, and the integral $\\sum_i P_i \\cdot \\Delta R_i$ gives the area under that curve, the PR-AUC.`
+Platt calibration readjusts the scores with only two parameters $a$ and $b$, learned on the validation set (data the model has not seen). With 55 frauds in validation, it is more robust than isotonic regression, which produces overfitted steps. After Platt, every strategy returns to the same level: SMOTE only introduced an error that then has to be corrected.`
         },
         {
-          name: 'XGBoost (Regularized Objective Function)',
-          latex: '\\mathcal{L}(\\phi) = \\sum_{i} \\ell(\\hat{y}_i, y_i) + \\sum_{k} \\Omega(f_k), \\quad \\Omega(f) = \\gamma T + \\tfrac{1}{2}\\lambda\\|w\\|^2',
-          description: 'The XGBoost objective simultaneously penalizes prediction error ℓ and the complexity of each tree Ω. T is the number of leaves, w the leaf scores, γ and λ the regularization hyperparameters. The scale_pos_weight parameter compensates for class imbalance without SMOTE.'
+          name: 'Cost-based Bayes decision rule',
+          latex: '\\text{alert} \\iff P(\\text{fraud} \\mid x) \\cdot \\text{amount} > c_{\\text{review}}',
+          description: `If probabilities are right, the optimal decision needs no threshold to tune: a transaction is reviewed when its expected loss (probability × amount) exceeds the cost of a manual review, set here at €5. This is exactly where calibration becomes decisive. With raw probabilities, this rule costs €2,589 without rebalancing but €18,734 with SMOTE, against €6,169 with no model at all.
+
+Alongside it, a single threshold $\\theta$ is chosen on the validation set by an exact sweep over every possible cut-off: $\\theta^* = \\arg\\min_\\theta \\sum_{i:\\, y_i=1,\\, p_i<\\theta} \\text{amount}_i + c_{\\text{review}} \\cdot \\#\\{p_i \\ge \\theta\\}$.`
         },
         {
-          name: 'Kolmogorov-Smirnov (Data Drift Detection)',
-          latex: 'D_{n,m} = \\sup_{x \\in \\mathbb{R}} \\left|F_{\\text{train}}(x) - F_{\\text{new}}(x)\\right|',
-          description: 'A non-parametric statistic measuring the maximum divergence between two empirical cumulative distributions. If the p-value is below 0.05 on a feature, the drift is significant and retraining is recommended. The advantage: no assumption about the shape of the distributions.'
+          name: 'PSI: feature stability in production',
+          latex: '\\text{PSI} = \\sum_{k=1}^{K} (c_k - r_k)\\,\\ln\\frac{c_k}{r_k}',
+          description: `$r_k$ and $c_k$ are the shares of observations in the $k$-th decile of the feature, for the reference period and for the current batch. The usual thresholds are 0.10 (watch) and 0.25 (alert). Version 1 used the p-value of the Kolmogorov-Smirnov test: on 10⁵ transactions, it rejects for negligible differences and flags almost every feature. Version 2 thresholds effect sizes: the PSI and the KS statistic $D$ itself.
+
+A limitation shown by the simulation: the PSI measures $P(X)$, not $P(y \\mid X)$. When frauds disguise themselves as legitimate transactions, the PSI stays at 0.04 while recall drops from 0.76 to 0.24. A PSI alert therefore triggers an investigation; performance on labels is what decides a retraining.`
+        },
+        {
+          name: 'Prior shift correction (Saerens et al., 2002)',
+          latex: 'p\'(x) = \\frac{p(x)\\,\\frac{\\pi\'}{\\pi}}{p(x)\\,\\frac{\\pi\'}{\\pi} + \\big(1-p(x)\\big)\\,\\frac{1-\\pi\'}{1-\\pi}}',
+          description: `The fraud rate is not stable: it goes from 0.184% in train to 0.122% in test. If only the proportion $\\pi$ changes (and not the fraud profile), probabilities can be corrected without retraining, by replacing the old prior with the new one. In the simulation where the rate triples, the correction brings the mean probability / actual rate ratio from 0.75 to 0.88 and lowers the log-loss. It does not fix the Brier score, which is dominated by the frauds the model misses.`
         }
       ]
     },
     code: {
       highlights: [
         {
-          title: 'Training pipeline with stratified split and SMOTE',
+          title: 'Resampling inside the pipeline, split along time',
           language: 'python',
-          snippet: `from imblearn.over_sampling import SMOTE
-from sklearn.model_selection import StratifiedShuffleSplit
-from sklearn.ensemble import RandomForestClassifier
-from xgboost import XGBClassifier
+          snippet: `from imblearn.pipeline import Pipeline as ImbPipeline
 
-def build_pipeline(X, y):
-    # Stratified 70/15/15 split: preserves the fraud rate in each partition
-    sss = StratifiedShuffleSplit(n_splits=1, test_size=0.30, random_state=42)
-    for train_idx, temp_idx in sss.split(X, y):
-        X_train, X_temp = X.iloc[train_idx], X.iloc[temp_idx]
-        y_train, y_temp = y.iloc[train_idx], y.iloc[temp_idx]
+def temporal_split(df):
+    """Chronological 70 / 15 / 15: train = past, val = next, test = most recent."""
+    df = df.sort_values("Time", kind="stable").reset_index(drop=True)
+    i_val, i_test = int(len(df) * 0.70), int(len(df) * 0.85)
+    parts = df.iloc[:i_val], df.iloc[i_val:i_test], df.iloc[i_test:]
+    return [p.drop(columns="Class") for p in parts], [p["Class"] for p in parts]
 
-    # SMOTE only on the training set, never on val/test
-    smote = SMOTE(random_state=42, k_neighbors=5)
-    X_train_res, y_train_res = smote.fit_resample(X_train, y_train)
-
-    models = {
-        'random_forest': RandomForestClassifier(
-            n_estimators=100, class_weight='balanced', random_state=42
-        ),
-        'xgboost': XGBClassifier(
-            scale_pos_weight=len(y[y==0]) / len(y[y==1]),
-            eval_metric='aucpr'
-        )
-    }
-    return X_train_res, y_train_res, X_temp, y_temp, models`,
-          description: 'The stratified split ensures the 0.17% of frauds is represented in every partition. SMOTE is applied only to the training set: contaminating the validation set would bias the evaluation and produce artificially optimistic metrics.'
+def build_pipeline(model, strategy, params, neg_pos_ratio, seed=0):
+    steps = [("preprocessor", build_preprocessor())]   # cyclical hour, log1p(Amount), scalers
+    if strategy == "smote":                            # only applied during fit()
+        steps.append(("sampler", SMOTE(sampling_strategy=params["sampling_ratio"],
+                                       k_neighbors=params["k_neighbors"], random_state=seed)))
+    steps.append(("classifier", make_classifier(model, params, strategy, neg_pos_ratio, seed)))
+    return ImbPipeline(steps)`,
+          description: 'The sampler is a step of the imblearn pipeline: it only touches training data, never validation, test or production data. Its ratio and k are themselves tuned by Optuna, so SMOTE gets its best shot in the comparison.'
         },
         {
-          title: 'Drift detection via the Kolmogorov-Smirnov test',
+          title: 'Exact cost-optimal threshold in O(n log n)',
           language: 'python',
-          snippet: `from scipy.stats import ks_2samp
-import pandas as pd
+          snippet: `def cost_optimal_threshold(y, p, amount, review_cost=5.0):
+    """Cost(k) = review_cost * k + amount of frauds outside the top-k, for every k."""
+    order = np.argsort(-p, kind="stable")
+    p_sorted = p[order]
+    fraud_amt = np.where(y[order] == 1, amount[order], 0.0)
+    k = np.arange(len(p) + 1)
+    caught = np.concatenate([[0.0], np.cumsum(fraud_amt)])
+    cost = review_cost * k + (fraud_amt.sum() - caught)
+    # only cut between distinct scores: ties share the same decision
+    valid = np.concatenate([[True], np.r_[p_sorted[1:] != p_sorted[:-1], True]])
+    best_k = int(k[valid][np.argmin(cost[valid])])
+    return np.nextafter(p_sorted[0], np.inf) if best_k == 0 else p_sorted[best_k - 1]`,
+          description: 'Instead of optimising an F1 score over a grid of thresholds, this directly minimises what the bank pays, evaluating every possible cut-off with a cumulative sum. A unit test checks equality with an exhaustive search.'
+        },
+        {
+          title: 'Monitoring: one signal, one action',
+          language: 'python',
+          snippet: `drift = feature_drift_report(ref["X_ref"], X, feats)        # PSI + KS D, no p-value
+k, n = int(y.sum()), len(y)
+lo, hi = wilson_interval(k, n)
+prior_shift = not (lo <= ref["prior_ref"] <= hi)            # fraud rate outside the CI
+rep = full_report(y, p, threshold=model.threshold, amount=X["Amount"].values)
+r_lo, r_hi = wilson_interval(rep["tp"], rep["tp"] + rep["fn"])
+perf_drop = k >= 15 and r_hi < reference["recall"]          # significant recall drop
 
-def detect_drift(
-    X_ref: pd.DataFrame,
-    X_new: pd.DataFrame,
-    threshold: float = 0.05
-) -> dict:
-    results = {'drift_detected': False, 'drifted_features': []}
-
-    for col in X_ref.columns:
-        stat, p_value = ks_2samp(
-            X_ref[col].dropna(),
-            X_new[col].dropna()
-        )
-        if p_value < threshold:
-            results['drift_detected'] = True
-            results['drifted_features'].append({
-                'feature': col,
-                'ks_statistic': round(stat, 4),
-                'p_value': round(p_value, 6),
-                'severity': 'high' if p_value < 0.001 else 'medium'
-            })
-
-    return results`,
-          description: "For each feature, the KS-test compares the training distribution to that of the new data. The approach is non-parametric: no normality assumption. Severity distinguishes moderate drifts (p < 0.05) from critical drifts (p < 0.001) requiring immediate retraining."
+if perf_drop:      recommend("critical", "Probable concept drift: retrain")
+if prior_shift:    recommend("warning",  "Prior shift: recalibrate, recompute the threshold")
+if drift["n_alert"] and not perf_drop:
+    recommend("info", "Covariate drift: investigate, do not retrain on a PSI alone")`,
+          description: 'Each kind of drift calls for a different action, and each decision rests on a statistical test (Wilson intervals) rather than an arbitrary threshold. API tests check that covariate drift never raises a critical alert and that concept drift does, even though the PSI sees nothing.'
         }
       ]
     },
     transmission: {
       liveUrl: 'https://credit-card-fraud-ou77.onrender.com',
-      liveDescription: `Full web interface deployed on Render. Allows importing a CSV dataset, viewing exploratory data analysis, launching live training with comparison of the 3 models, evaluating performance on new data, and analyzing drift feature by feature with a retraining recommendation.`
+      liveDescription: `Web app deployed on Render, with a pre-trained model loaded at startup. The Study tab presents the benchmark and drift simulation results. Scoring and Monitoring work immediately on a demo batch (the last 6 hours of the dataset, never seen by the model), into which you can inject covariate drift, concept drift or a prior shift to see which monitor reacts and which action is recommended. EDA and Training are used by uploading creditcard.csv.`,
+      visualDescription: `The first three figures summarise the benchmark on XGBoost. Rebalancing inflates probabilities (up to ×27 with SMOTE). That inflation is paid for in euros as soon as decisions rely on the probability, then disappears after calibration. The reliability curve shows the gap between predicted probability and observed fraud rate.
+
+The fourth figure is the 30-day simulation: one row per monitor, one column per drift type, with a shared scale per row. It shows that concept drift, the most dangerous scenario in fraud, is invisible to the PSI. The last one comes from the EDA: PCA components, uncorrelated across all transactions, are strongly correlated among frauds. (Figure labels are in French.)`,
+      images: [
+        {
+          src: '/images/projects/fraud-calibration-in-the-large.png',
+          caption: 'Mean predicted probability ÷ actual fraud rate on the test set, before calibration: ×1.00 without rebalancing, ×27 with SMOTE (XGBoost), ×90 with class_weight="balanced" (logistic regression).'
+        },
+        {
+          src: '/images/projects/fraud-business-cost.png',
+          caption: 'Business cost on the test set (missed frauds + €5 per alert) by decision policy: threshold tuned on validation, Bayes rule on raw probabilities, then after Platt calibration.'
+        },
+        {
+          src: '/images/projects/fraud-reliability.png',
+          caption: 'XGBoost reliability curve on the test set (decade bins): SMOTE and undersampling predict probabilities far above the observed fraud rate.'
+        },
+        {
+          src: '/images/projects/fraud-drift-monitors.png',
+          caption: '30-day simulation: covariate drift triggers the PSI without affecting recall; concept drift drops recall with no PSI alert; the prior shift shows up in the fraud rate and the mean predicted probability.'
+        },
+        {
+          src: '/images/projects/fraud-eda-correlation.png',
+          caption: 'EDA: |correlation| between PCA components, near zero across all transactions (0.002) but strong among frauds (0.30 on average, V17–V18 at 0.97).'
+        }
+      ]
     }
   },
   {
