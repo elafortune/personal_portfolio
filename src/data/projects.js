@@ -1698,6 +1698,204 @@ gw = Gateway(
         }
       ]
     }
+  },
+  {
+    id: 'twin-hypervisor-bim-ssi',
+    title: 'Jumeau Numérique Neuro-Symbolique pour la Sécurité Incendie — du BIM à l\'Évacuation',
+    shortDescription: 'Une commande unique transforme une maquette IFC en jumeau géométrique, en graphe de connaissances validé par SHACL, en déploiement optimal de détecteurs, déclencheurs et caméras (MILP), en guidage d\'évacuation dynamique, puis confie les questions et les demandes de modification à un agent LLM local sous veto symbolique. 16 incohérences trouvées dans la maquette, MILP résolus à l\'optimum, 20/20 réponses conformes à une référence calculée sans LLM, résultats reproductibles à l\'identique.',
+    fullDescription: `Un bâtiment est décrit par sa maquette BIM (format IFC) : des murs, des portes, des pièces. Pour protéger ses occupants, il faut pourtant savoir tout autre chose : quelles pièces communiquent, à quelle distance se trouve la sortie la plus proche, où poser les détecteurs et les caméras, et par où faire sortir les gens quand le feu se déclare. Ce projet construit toute cette chaîne en six modules, de la maquette à l'aide à la décision en temps réel, sur un duplex fourni avec des erreurs volontairement cachées dans le fichier.
+
+Le jumeau géométrique (M1) reconstruit la connectivité entre pièces en croisant trois sources indépendantes (les relations déclarées dans l'IFC, la chaîne mur → ouverture → porte de Pang et la géométrie) : quand elles divergent, c'est un vote, et chaque désaccord devient une anomalie documentée. Le graphe de connaissances (M2) aligne le bâtiment sur les ontologies BOT, SOSA/SSN et SAREF et se fait valider par des formes SHACL. M3 reproduit un article de recherche sur le placement de réseaux sans fil (IWCMC 2024 : propagation multi-murs, µ-connexité, algorithme génétique PREP-NSGA) et explique ses écarts. M4 déploie le système de sécurité incendie par une suite de petits MILP résolus à l'optimum prouvé. M5 rejoue un incendie capteur par capteur et calcule les routes d'évacuation. M6 confie les questions et les demandes de modification à un LLM open-weight local.
+
+Le fil conducteur, c'est que le modèle de langage ne décide jamais. Il choisit un outil et rédige une justification ; les réponses viennent des outils (SPARQL, optimiseur, planificateur), et chaque modification proposée est appliquée sur une copie du graphe, validée par SHACL puis classée selon une politique explicite : sécurité des personnes, puis accessibilité, puis sobriété. La même idée gouverne l'évacuation : là où l'article de référence ajoute une pénalité de 1 000 m aux pièces dangereuses, la chaîne les interdit, et répond « aucune route sûre » plutôt que de proposer un chemin qui traverse le feu.`,
+    image: '/images/projects/twin-hypervisor-card.png',
+    technologies: ['Python', 'IfcOpenShell', 'Shapely', 'NetworkX', 'RDFLib', 'SHACL (pySHACL)', 'HiGHS (MILP)', 'Ollama', 'Qwen2.5 14B', 'Plotly', 'pytest'],
+    category: 'IA Neuro-Symbolique',
+    githubUrl: 'https://github.com/elafortune/twin_hypervisor',
+    liveUrl: '/demos/twin-hypervisor/',
+    date: '2026-11',
+    featured: true,
+    outcomes: [
+      'Chaîne complète en une commande (IFC + paramètres + observations) qui produit 8 sorties validées contre leurs schémas et les formes SHACL ; M1 → M5 en 4 min 14 sur un PC portable, l\'agent en 20 min sur CPU',
+      '16 incohérences de la maquette trouvées et traitées (nom en double, escalier rattaché au toit, propriété IsFireExit textuelle, hauteurs de marche en pieds, porte sans niveau…), dont une repérée à la main dans BIMvision puis ajoutée aux règles automatiques',
+      'Déploiement SSI optimal : 20 détecteurs, 4 déclencheurs et 18 caméras, chaque MILP résolu par HiGHS à l\'optimum prouvé (gap 0), jusqu\'à 7 184 variables pour les caméras ; réseau radio connexe vérifié avec le modèle de M3',
+      'Évacuation dynamique : alarme à 70 s ; à t = 200 s, le plan statique envoie deux chambres à travers le hall en feu, la contrainte dure F8 détecte qu\'il n\'existe plus de route sûre et recommande le confinement',
+      'Agent sur LLM local (qwen2.5:14b, 4 bits, CPU) : 20 réponses sur 20 conformes à une référence calculée sans LLM ; sur les 4 demandes de modification, 1 acceptée, 1 acceptée avec adaptation et 2 refusées par veto symbolique',
+      'Reproductibilité vérifiée : deux runs neufs avec des graines de hachage différentes donnent des fichiers identiques ou des graphes isomorphes ; l\'agent se rejoue à l\'identique depuis son journal, sans Ollama',
+      'Généricité testée sur deux autres bâtiments publics (bureaux de 99 espaces, clinique de 269 espaces) : 7 règles générales ajoutées pour les bureaux, et deux hypothèses implicites révélées par la clinique',
+      '133 tests pytest, dont des cas synthétiques indépendants du duplex (polygone en U pour la distance d\'évacuation, scénarios d\'incendie, géométries jouets)'
+    ],
+    challenges: `Le premier piège était dans la maquette elle-même. Les relations déclarées dans l'IFC disent qu'une porte relie deux pièces, la géométrie dit parfois autre chose, et la chaîne de Pang (mur, ouverture, porte) une troisième chose. Faire confiance à une seule source revenait à hériter de ses erreurs, d'où le vote entre trois sources, où chaque désaccord est conservé comme anomalie plutôt que corrigé en silence. C'est aussi ce qui a permis de trouver la porte sans niveau que j'avais d'abord vue à la main dans BIMvision : sept portes visibles au Level 2 au lieu de huit.
+
+Le deuxième défi était de reproduire l'article IWCMC honnêtement. Avec les atténuations du tableau I prises telles quelles (en dB par mètre), un mur ne coûte presque rien au signal et la couverture sature à 100 % dès un seul nœud, loin des figures publiées. Plutôt que d'ajuster les paramètres jusqu'à retrouver les courbes, j'ai gardé la reproduction littérale comme résultat principal, mesuré la sensibilité au facteur d'atténuation (×30 redonne l'allure de la figure 4) et documenté quatre hypothèses pour expliquer l'écart.
+
+Le dernier défi est venu des bâtiments inconnus. Sur un immeuble de bureaux, sept cas absents du duplex ont cassé la chaîne (gaine d'ascenseur, portes de cabines de toilettes, pièce sans plafond, abréviation « RR »), chacun corrigé par une règle générale sans toucher aux résultats du duplex. Sur une clinique de 269 espaces, deux hypothèses implicites sont apparues : une porte d'angle qui touche trois pièces, et des pièces occupables sans aucune sortie, signalées par M1 mais pas prises en compte par M4. Elles sont documentées comme limites ; la règle retenue est de signaler une pièce sans issue, jamais de la retirer, pour ne pas cacher des personnes.`,
+    research: {
+      objective: `L'objectif était de construire un système d'aide à la décision pour la sécurité incendie où chaque résultat est vérifiable : recalculable à partir des fichiers produits, validé par des contraintes formelles, et jamais laissé au jugement d'un modèle de langage quand une erreur peut coûter des vies.
+
+Le plan : (1) extraire de l'IFC une géométrie fiable, en traitant les incohérences plutôt qu'en les subissant ; (2) la représenter dans un graphe de connaissances aligné sur des standards et validé par SHACL ; (3) optimiser le déploiement des équipements par des formulations exactes ; (4) rejouer un incendie avec une contrainte dure plutôt qu'une pénalité ; (5) mettre un LLM local au service de l'utilisateur, sans lui laisser la décision.`,
+      subsections: [
+        {
+          title: 'Un graphe de connaissances aligné et validé par SHACL',
+          content: `Le graphe représente les niveaux, les pièces, les portes et les sorties avec BOT, les mesures des capteurs avec SOSA/SSN, et les équipements avec SAREF. Deux choix de modélisation structurent tout le reste. La distance d'évacuation est réifiée en nœud à part entière : elle est orientée (d(A→B) ≠ d(B→A)) et doit porter la porte empruntée, ce qu'une simple propriété ne peut pas faire. Les observations suivent le patron SOSA (capteur, propriété observée, horodatage) plutôt qu'une valeur posée directement sur la pièce, ce qui permet de rejouer l'état du bâtiment à n'importe quel instant.
+
+La validation repose sur SHACL et non sur le raisonnement OWL. OWL fait l'hypothèse du monde ouvert : une porte sans pièce déclarée n'y est pas une erreur. SHACL vérifie en monde fermé, ce qui en fait le juge naturel du veto de l'agent. La comparaison avec l'ontologie de l'article de Pang porte sur ces points : alignement sur des standards, observations natives, et un danger porté par l'état de la pièce au lieu d'une distance falsifiée.`
+        },
+        {
+          title: 'Une contrainte dure plutôt qu\'une pénalité de 1 000 m',
+          content: `L'article de référence guide les occupants avec un plus court chemin où chaque pièce dangereuse coûte 1 000 m de plus. Cette pénalité a deux défauts. Dans un grand bâtiment, une route sûre de 1 200 m perd face à une route de 20 m qui traverse le feu (20 + 1 000 < 1 200). Et quand plus aucune route n'est sûre, Dijkstra en renvoie quand même une, présentée comme optimale.
+
+La chaîne retire donc les pièces dangereuses du graphe avant de chercher un chemin. Si aucun chemin ne subsiste, la réponse est « aucune route sûre », avec une action de repli (confinement, signalement aux secours), et la forme SHACL F8 rejette toute route qui traverserait une pièce dangereuse. Sur le scénario du duplex, à t = 200 s, les deux chambres du logement A n'ont plus d'issue : l'escalier débouche dans le hall en feu.`
+        },
+        {
+          title: 'Le LLM propose, le code décide',
+          content: `L'agent tourne sur un modèle open-weight local (qwen2.5:14b quantifié en 4 bits, via Ollama, sur CPU, température 0) dans une boucle écrite à la main, où chaque appel est journalisé avec son prompt, sa réponse et sa durée. Pour une question, il choisit un outil (requête SPARQL, optimiseur, planificateur d'évacuation, validation SHACL) ; la réponse est le résultat de l'outil, puis elle est comparée à une référence calculée sans LLM.
+
+Pour une demande de modification, comme retirer tous les détecteurs d'un étage pendant des travaux, le LLM produit un plan. Le code l'applique sur une copie du graphe, valide la copie par SHACL et génère des adaptations quand une forme est violée (ici, des détecteurs de chaleur temporaires replacés par le MILP de M4). Les candidats sont ensuite classés selon un ordre lexicographique : sécurité, accessibilité, sobriété. Le veto est dans le code et non dans le prompt, parce qu'un prompt peut être contourné et un validateur non.`
+        }
+      ],
+      formulas: [
+        {
+          name: 'Détecteurs : problème de couverture d\'ensemble (MILP)',
+          latex: '\\min \\sum_{j \\in J} x_j \\quad \\text{s.c.} \\quad \\sum_{j \\in N(i)} x_j \\ge 1 \\;\\; \\forall i \\in I, \\qquad x_j \\in \\{0, 1\\}',
+          description: `$J$ est l'ensemble des positions autorisées au plafond, trouvées par lancer de rayons sur une grille de voxels ; $I$ l'ensemble des cellules à surveiller ; $N(i)$ les positions à moins du rayon de détection de la cellule $i$ (5 m, lu dans les paramètres et jamais codé en dur). Sur le duplex : 932 variables, 944 contraintes, optimum prouvé en 0,13 s.
+
+Les déclencheurs manuels suivent la même structure, un par sortie à moins de 10 m en distance de cheminement. Les caméras sont placées en deux passes : un MILP de couverture des cellules des chemins d'évacuation (7 184 couples position × orientation), puis, à nombre fixé, la maximisation du minimum de « full-view » par chemin (un visage vu sous tous les angles). Enchaîner de petits MILP plutôt qu'un modèle global garantit l'optimum de chaque sous-problème et permet de tester chacun séparément.`
+        },
+        {
+          name: 'Propagation radio multi-murs (reproduction IWCMC 2024)',
+          latex: 'PL[o,p] = PL_0 + 20\\log_{10}\\lVert o - p\\rVert + \\sum_{\\text{obs} \\in \\Omega(o,p)} L_{\\text{obs}} + X_\\sigma, \\qquad \\tilde v_p = \\frac{\\max_{o \\in O}(P_{TX} - PL[o,p]) - S_{RX}}{P_{TX} - S_{RX}}',
+          description: `$\\Omega(o,p)$ est l'ensemble des obstacles traversés entre un émetteur $o$ et un voxel $p$, trouvés par lancer de rayon dans le jumeau, chacun avec l'atténuation de son matériau IFC ; $X_\\sigma$ est le shadowing aléatoire. Un voxel est couvert quand $\\tilde v_p > 0$. Sans jumeau, tous les obstacles prennent le matériau le plus absorbant ; les solutions trouvées ainsi sont ensuite évaluées dans le bâtiment réel.
+
+PREP-NSGA cherche le front de Pareto entre le nombre de nœuds $|O|$ et la couverture, sous la contrainte $\\lambda(G_O) \\ge \\mu$ sur l'arête-connexité du réseau. Avec $\\mu = 3$, le réseau survit à deux pannes de lien ; d'après l'inégalité de Whitney ($\\lambda \\le \\delta \\le n - 1$), il faut alors au moins 4 nœuds.`
+        },
+        {
+          name: 'Évacuation : pénalité de Pang contre contrainte dure F8',
+          latex: '\\text{Pang} : \\min_{\\pi} \\sum_{(u,v) \\in \\pi} \\big(w_{uv} + M \\cdot \\mathbb{1}[v \\in D_t]\\big) \\qquad \\text{F8} : \\min_{\\pi \\subset G_t \\setminus D_t} \\sum_{(u,v) \\in \\pi} w_{uv}',
+          description: `$D_t$ est l'ensemble des pièces dangereuses à l'instant $t$ (au-delà de 60 °C ou de 1 000 ppm de CO), $w_{uv}$ la distance d'évacuation orientée et $M = 1\\,000$ m. La pénalité est une relaxation : elle ne garantit pas la faisabilité et peut préférer le danger dès que les routes sûres dépassent $M$. La contrainte dure cherche un plus court chemin dans le graphe privé de $D_t$ ; s'il n'en existe aucun, la réponse est explicite.
+
+Toutes les sorties sont reliées à un super-puits de poids nul, si bien qu'un seul Dijkstra donne la sortie la plus proche. La stratégie « plan statique » (sortie la plus proche sans tenir compte du feu) est conservée pour la comparaison, avec un détour réactif quand l'occupant découvre un passage impraticable.`
+        }
+      ]
+    },
+    code: {
+      highlights: [
+        {
+          title: 'Contrainte dure F8 contre pénalité de Pang',
+          language: 'python',
+          snippet: `def route_sure(G, depart, interdits):
+    """Contrainte dure : les espaces dangereux sont retirés du graphe (départ compris, cf. F8)."""
+    if depart in interdits:
+        return None
+    H = G.subgraph([n for n in G if n not in interdits])
+    try:
+        longueur, noeuds = nx.single_source_dijkstra(H, depart, EXTERIEUR, weight="weight")
+    except nx.NetworkXNoPath:
+        return None                      # « aucune route sûre » : action de repli dans M5
+    return _resultat(noeuds, longueur)
+
+def route_penalite(G, depart, interdits, penalite):
+    """Pang : on ajoute penalite à tout arc qui ENTRE dans un espace dangereux ; une route existe toujours."""
+    def poids(u, v, d):
+        return d["weight"] + (penalite if v in interdits else 0.0)
+    try:
+        longueur, noeuds = nx.single_source_dijkstra(G, depart, EXTERIEUR, weight=poids)
+    except nx.NetworkXNoPath:
+        return None
+    r = _resultat(noeuds, longueur)
+    r["espaces_dangereux_traverses"] = [n for n in r["route"] if n in interdits]
+    return r`,
+          description: 'Les deux stratégies sont calculées à chaque pas de temps et écrites dans la même sortie, pour que la différence soit mesurable. EXTERIEUR est un super-puits relié à toutes les sorties par des arcs de poids nul.'
+        },
+        {
+          title: 'Le veto symbolique de l\'agent',
+          language: 'python',
+          snippet: `class Validateur:
+    """SHACL sur une copie. Les observations SOSA (≈ 20 000 triplets) sont retirées de la copie : aucun
+    delta de l'agent ne les touche, et leur forme (M10) est vérifiée une fois sur le graphe initial."""
+
+    def __call__(self, g: Graph, c: Candidat) -> list[str]:
+        copie = Graph()
+        obs = set(g.subjects(RDF.type, SOSA.Observation))
+        for t in g:
+            if t[0] not in obs and t not in c.retraits:
+                copie.add(t)
+        for t in c.ajouts:
+            copie.add(t)
+        self.appels += 1
+        c.formes_violees = formes_violees_graphe(copie, self.formes, self.ontologie)[0]
+        return c.formes_violees
+
+def evaluer(g: Graph, c: Candidat, valider: Validateur) -> tuple:
+    """Clé lexicographique (plus grand = meilleur) : sécurité, accessibilité, sobriété, satisfaction."""
+    valider(g, c)
+    securite = (not c.formes_violees, couverture_detection(g, c))
+    accessibilite = (not any(f.startswith(("F4", "F8")) for f in c.formes_violees),)
+    sobriete = (-nb_equipements(g, c),)
+    c.criteres = (securite, accessibilite, sobriete, c.satisfaction)
+    return c.criteres`,
+          description: 'Chaque demande produit plusieurs candidats (telle quelle, adaptations). Le meilleur selon cette clé est retenu, et l\'audit enregistre la décision, les formes violées et sa source : LLM, règle ou veto symbolique.'
+        },
+        {
+          title: 'Un MILP générique pour toutes les couvertures',
+          language: 'python',
+          snippet: `def couverture_ensemble(n_candidats, couvrants, couts=None, **k):
+    """min Σ c_j x_j  s.c.  Σ_{j ∈ N(i)} x_j ≥ 1 pour chaque élément i."""
+    couts = np.ones(n_candidats) if couts is None else couts
+    lignes = [(N, np.ones(len(N)), 1, None) for N in couvrants]
+    return resoudre(couts, lignes, **k)        # HiGHS, random_seed = 0
+
+# détecteurs : une contrainte par cellule de chaque espace occupable
+for e in geometrie["espaces"]:
+    if not e["occupable"]:
+        continue
+    zone = _poly(e).buffer(0.01)
+    cand = [j for j, a in enumerate(positions) if a["espace_globalId"] == e["globalId"]]
+    for c in cellules_espace(e, pas, origine_xy):
+        N = [j for j in cand            # à portée ET en vue directe dans la pièce
+             if math.dist(positions[j]["xyz"][:2], c) <= rayon and zone.covers(LineString([positions[j]["xyz"][:2], c]))]
+        if N:
+            couvrants.append(N)
+            cellules_info.append(e["globalId"])
+        else:
+            sans_candidat.append(e["nom"])   # signalé, jamais ignoré en silence
+sol = couverture_ensemble(len(positions), couvrants, limite_s=limite_milp(params))`,
+          description: 'Le même solveur sert aux détecteurs, aux déclencheurs et aux caméras. Le rayon est lu dans les paramètres, et une position ne couvre une cellule que si le segment reste dans la pièce. Le statut, le gap et le temps de chaque sous-problème sont écrits dans devices.json ; si la limite de temps est atteinte, un avertissement le signale au lieu de rendre une solution non prouvée sans le dire.'
+        }
+      ]
+    },
+    transmission: {
+      liveUrl: 'https://emericklaf-twin-hypervisor.hf.space',
+      hostLabel: 'Application Gradio sur Hugging Face Spaces (Docker, CPU gratuit) : la vraie chaîne recalculée à chaque exécution. Après 48 h sans visite, le réveil prend 1 à 2 min',
+      liveDescription: `L'application lance la vraie chaîne du dépôt (commit figé) sur le duplex du kit, sur les bureaux NIBS ou sur un IFC que vous envoyez. Vous choisissez la pièce où démarre le feu et les paramètres SSI (rayon des détecteurs, portée des caméras, distance aux déclencheurs), puis M1 → M5 tournent en mode rapide (environ 1 min sur le duplex), avec le journal affiché en direct. On obtient les anomalies de la maquette, le placement MILP, le plan d'évacuation pas à pas (plan statique, pénalité de Pang ou F8) et un zip de toutes les sorties. M6 est rejoué depuis le journal du LLM : aucun modèle n'est hébergé, mais les outils, le veto SHACL et le contrôle contre la référence sont recalculés.`,
+      secondaryLink: {
+        url: '/demos/twin-hypervisor/',
+        label: 'Explorateur instantané (sans recalcul)',
+        description: "Les sorties complètes du run de référence (grille de 0,5 m, Qwen2.5 14B réel), servies avec ce site : incendie pas à pas, anomalies, MILP, Pareto, agent et figures 3D."
+      },
+      images: [
+        {
+          src: '/images/projects/twin-hypervisor-evac-static.png',
+          caption: 'Explorateur, t = 200 s, plan statique : la sortie la plus proche envoie les occupants des chambres A202 et A203 à travers le hall A101 en feu (route en pointillés orange).'
+        },
+        {
+          src: '/images/projects/twin-hypervisor-evac-f8.png',
+          caption: 'Même instant avec la contrainte dure F8 : la chaîne détecte qu\'il n\'existe plus de route sûre pour A202 et A203 et recommande le confinement, tandis que les chambres B202 évacuent par l\'escalier B.'
+        },
+        {
+          src: '/images/projects/twin-hypervisor-3d.png',
+          caption: 'Vue 3D générée par la chaîne (Plotly) : maquette du duplex, détecteurs, déclencheurs, caméras et leurs axes de visée, sorties identifiées par la géométrie.'
+        },
+        {
+          src: '/images/projects/twin-hypervisor-pareto.png',
+          caption: 'Reproduction IWCMC 2024 : couverture selon le nombre de nœuds WiFi avec et sans jumeau, µ = 0 et µ = 3, avec atténuations renforcées ×30 ; en pointillés, les valeurs lues sur les figures de l\'article.'
+        },
+        {
+          src: '/images/projects/twin-hypervisor-agent.png',
+          caption: 'Agent neuro-symbolique : 20 réponses sur 20 conformes à la référence sans LLM, et les décisions sur les demandes de modification avec leur source (LLM validé ou veto symbolique).'
+        }
+      ]
+    }
   }
 ];
 

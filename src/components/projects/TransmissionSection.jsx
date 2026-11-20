@@ -64,6 +64,21 @@ function TransmissionSection({ project }) {
               </svg>
               {t('projectdetail_view_live')}
             </a>
+            {transmission.secondaryLink && (
+              <div className="flex flex-col items-center gap-2 max-w-xl">
+                <a
+                  href={transmission.secondaryLink.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-white/25 text-white/90 text-sm font-medium hover:bg-white/10 transition-colors duration-200"
+                >
+                  {transmission.secondaryLink.label}
+                </a>
+                {transmission.secondaryLink.description && (
+                  <p className="text-white/55 text-xs leading-relaxed">{transmission.secondaryLink.description}</p>
+                )}
+              </div>
+            )}
           </div>
           <div className="bg-dark-lighter px-6 py-4 flex items-center gap-2 border-t border-white/5">
             <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />

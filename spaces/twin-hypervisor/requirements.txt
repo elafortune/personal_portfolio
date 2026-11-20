@@ -1,0 +1,13 @@
+# Versions du run de référence (twin_hypervisor/requirements.lock), sans les outils de test
+highspy==1.15.1
+ifcopenshell==0.9.0.post1
+jsonschema[format-nongpl]==4.26.0
+networkx==3.6.1
+numpy==2.4.6
+plotly==7.1.0
+pyshacl==0.40.2
+rdflib==7.6.0
+shapely==2.2.0
+# Interface
+gradio==5.31.0
+requests>=2.31  # importé par gradio 5.31 sans être déclaré

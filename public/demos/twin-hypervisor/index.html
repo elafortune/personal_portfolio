@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Explorateur TwinHypervisor</title>
+<meta name="description" content="Explorateur des sorties réelles de la chaîne TwinHypervisor (BIM → graphe de connaissances → déploiement SSI → évacuation dynamique → agent neuro-symbolique) sur le duplex.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Explorateur : bandeau d'indicateurs, puis un plan SVG piloté par un curseur temporel (cœur de la page), puis les preuves (anomalies, Pareto, agent, temps). Thème sombre du portfolio, bleu réservé à la sélection. */
+:root {
+  --bg: #0f172a; --panel: #1e293b; --panel-2: #172033; --line: rgba(255,255,255,.08); --line-2: rgba(255,255,255,.16);
+  --fg: #f1f5f9; --muted: #94a3b8; --dim: #64748b;
+  --accent: #60a5fa; --accent-strong: #3b82f6;
+  --danger: #f87171; --danger-fill: rgba(248,113,113,.38); --safe: #4ade80; --warn: #fbbf24;
+  --space: #263449; --space-off: #1a2436; --exit: #4ade80;
+  --f-body: "Inter", "Segoe UI", system-ui, sans-serif; --f-mono: "JetBrains Mono", Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--f-body); -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header.bar { position: sticky; top: 0; z-index: 20; background: rgba(15,23,42,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
+header.bar .wrap { display: flex; align-items: center; gap: 12px; padding-block: 10px; }
+header.bar .back { color: var(--muted); text-decoration: none; font-size: 14px; flex: none; }
+header.bar .back:hover { color: var(--fg); }
+header.bar h1 { font-size: 15px; margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lang { display: flex; gap: 4px; flex: none; }
+.lang button, .chip, .seg button { font: 500 12px var(--f-mono); color: var(--muted); background: transparent; border: 1px solid var(--line-2); border-radius: 6px; padding: 5px 9px; cursor: pointer; }
+.lang button[aria-pressed="true"], .seg button[aria-pressed="true"] { color: var(--fg); border-color: var(--accent); }
+.chip[aria-pressed="true"] { color: var(--fg); background: rgba(255,255,255,.06); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.intro { padding-block: 28px 8px; max-width: 760px; }
+.eyebrow { font: 500 12px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.intro h2 { font-size: 28px; line-height: 1.2; margin: 8px 0 12px; text-wrap: balance; }
+.intro p { color: #cbd5e1; margin: 0 0 10px; }
+.note { font-size: 13px; color: var(--muted); border-left: 2px solid var(--line-2); padding-left: 12px; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; padding-block: 18px 6px; }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.kpi b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.kpi span { font-size: 12.5px; color: var(--muted); }
+
+section.block { padding-block: 34px 8px; }
+section.block > h3 { font-size: 21px; margin: 0 0 4px; }
+section.block > p.sub { color: var(--muted); margin: 0 0 16px; max-width: 760px; }
+
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; }
+@media (max-width: 900px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; min-width: 0; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.controls .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.controls .label { font: 500 11px var(--f-mono); color: var(--dim); text-transform: uppercase; letter-spacing: .08em; margin-right: 2px; }
+.seg { display: flex; gap: 4px; flex-wrap: wrap; }
+.timeline { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.timeline button.play { flex: none; width: 36px; height: 32px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--fg); cursor: pointer; font-size: 13px; }
+.timeline input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent-strong); }
+.timeline .t { font: 600 15px var(--f-mono); width: 64px; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+.status { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.pill { font: 500 12px var(--f-mono); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--muted); }
+.pill.on { color: var(--danger); border-color: rgba(248,113,113,.5); }
+.pill.ok { color: var(--safe); border-color: rgba(74,222,128,.4); }
+.plan { padding: 10px; }
+.plan svg { width: 100%; height: auto; display: block; max-height: 680px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0 14px 12px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+.side { display: flex; flex-direction: column; max-height: 790px; }
+.side h4 { margin: 0; padding: 12px 14px; font-size: 14px; border-bottom: 1px solid var(--line); }
+.side .list { overflow-y: auto; padding: 6px; }
+.occ { padding: 9px 10px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; }
+.occ:hover { background: rgba(255,255,255,.03); }
+.occ[aria-selected="true"] { border-color: var(--accent); background: rgba(96,165,250,.07); }
+.occ .top { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 14px; }
+.occ .top small { font: 500 12px var(--f-mono); color: var(--muted); }
+.occ .r { font: 12px var(--f-mono); color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
+.occ .a { font-size: 12.5px; margin-top: 3px; }
+.occ .a.null { color: var(--danger); }
+.occ .a.risk { color: var(--warn); }
+.occ .a.safe { color: var(--safe); }
+.detail { border-top: 1px solid var(--line); padding: 12px 14px; font-size: 13px; color: #cbd5e1; }
+.detail b { color: var(--fg); }
+.empty { color: var(--muted); font-size: 13px; padding: 10px; }
+
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { font: 600 11px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+tr:last-child td { border-bottom: 0; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td { background: rgba(255,255,255,.03); }
+code, .mono { font-family: var(--f-mono); font-size: 12px; }
+.tag { font: 500 11px var(--f-mono); padding: 2px 7px; border-radius: 5px; background: rgba(255,255,255,.06); color: #cbd5e1; white-space: nowrap; }
+.dec-acceptee { color: var(--safe); } .dec-refusee { color: var(--danger); } .dec-acceptee_avec_adaptation { color: var(--warn); }
+.chart { padding: 8px 10px 12px; }
+.chart svg { width: 100%; height: auto; display: block; }
+.card .head { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.card .head h4 { margin: 0; font-size: 14px; }
+.card .body { padding: 12px 14px; font-size: 13.5px; color: #cbd5e1; }
+.answers { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; }
+.answers button { font: 600 12px var(--f-mono); padding: 7px 0; border-radius: 7px; border: 1px solid rgba(74,222,128,.35); background: rgba(74,222,128,.07); color: var(--safe); cursor: pointer; }
+.answers button[aria-pressed="true"] { border-color: var(--accent); color: var(--fg); }
+.answers button.ko { border-color: rgba(248,113,113,.4); color: var(--danger); background: rgba(248,113,113,.07); }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.fig { display: block; text-decoration: none; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.fig:hover { border-color: var(--line-2); }
+.fig b { display: block; margin-bottom: 4px; }
+.fig span { font-size: 13px; color: var(--muted); }
+.bars .row { display: grid; grid-template-columns: 34px minmax(0,1fr) 78px; gap: 10px; align-items: center; margin: 7px 0; font-size: 13px; }
+.bars .track { height: 10px; border-radius: 5px; background: rgba(255,255,255,.05); overflow: hidden; }
+.bars .fill { height: 100%; background: #475569; border-radius: 5px; }
+.bars .fill.val { background: #334155; }
+.bars .v { font: 12px var(--f-mono); text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+pre { font: 12.5px/1.5 var(--f-mono); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow-x: auto; margin: 0; color: #cbd5e1; }
+footer { padding-block: 40px 56px; color: var(--dim); font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="back" href="/" data-i18n="back">← Portfolio</a>
+  <h1 data-i18n="title">Explorateur TwinHypervisor · duplex</h1>
+  <div class="lang"><button type="button" data-lang="fr">FR</button><button type="button" data-lang="en">EN</button></div>
+</div></header>
+
+<main class="wrap">
+  <div class="intro">
+    <div class="eyebrow" data-i18n="eyebrow">Jumeau numérique · sécurité incendie · neuro-symbolique</div>
+    <h2 data-i18n="h2">Du fichier BIM à l'évacuation guidée, sur les vraies sorties de la chaîne</h2>
+    <p data-i18n="p1">Une maquette IFC est transformée en jumeau géométrique, puis en graphe de connaissances validé par SHACL. La chaîne y place détecteurs, déclencheurs et caméras par optimisation, rejoue un incendie capteur par capteur et laisse un agent LLM local répondre aux questions et traiter des demandes de modification, sous le contrôle d'un veto symbolique.</p>
+    <p class="note" data-i18n="note">Cette page ne recalcule rien : elle affiche les fichiers produits par la commande unique du dépôt (duplex, graine 0), que n'importe qui peut régénérer à l'identique. Les textes issus de la chaîne (anomalies, actions, justifications de l'agent) sont en français.</p>
+  </div>
+  <div class="kpis" id="kpis"></div>
+
+  <section class="block" id="evac">
+    <h3 data-i18n="evacTitle">Jumeau et évacuation, pas à pas</h3>
+    <p class="sub" data-i18n="evacSub">Déplacez le curseur ou lancez la lecture : les espaces passent en danger au fil des observations (60 °C ou 1 000 ppm de CO), et chaque espace occupé reçoit une route. Comparez le plan statique, la pénalité de 1 000 m de Pang et notre contrainte dure F8, qui répond « aucune route sûre » au lieu de traverser le feu.</p>
+    <div class="stage">
+      <div class="card">
+        <div class="controls">
+          <div class="group"><span class="label" data-i18n="level">Niveau</span><div class="seg" id="levels"></div></div>
+          <div class="group"><span class="label" data-i18n="strategy">Stratégie</span><div class="seg" id="strats"></div></div>
+          <div class="group"><span class="label" data-i18n="layers">Calques</span><div class="seg" id="layers"></div></div>
+        </div>
+        <div class="timeline">
+          <button type="button" class="play" id="play" aria-label="Lecture">▶</button>
+          <input type="range" id="t" min="0" max="60" step="1" value="0" aria-label="Temps">
+          <span class="t" id="tlabel">0 s</span>
+        </div>
+        <div class="status" id="status"></div>
+        <div class="plan"><svg id="plan" role="img" aria-label="Plan du niveau"></svg></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="card side">
+        <h4 id="occTitle"></h4>
+        <div class="list" id="occ"></div>
+        <div class="detail" id="detail"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="anom">
+    <h3 data-i18n="anomTitle">Incohérences trouvées dans la maquette</h3>
+    <p class="sub" data-i18n="anomSub">Cinq couches indépendantes (règles d'attributs, vote entre trois sources de connectivité, invariants géométriques, SHACL, vérification manuelle dans BIMvision). Cliquez une ligne pour situer l'élément sur le plan.</p>
+    <div class="card tbl"><table id="anomTable"></table></div>
+  </section>
+
+  <section class="block" id="m4">
+    <h3 data-i18n="m4Title">Déploiement SSI : petits MILP successifs</h3>
+    <p class="sub" data-i18n="m4Sub">Chaque sous-problème est résolu à l'optimum prouvé par HiGHS. Les équipements sont affichés sur le plan avec le calque correspondant.</p>
+    <div class="card tbl"><table id="m4Table"></table></div>
+  </section>
+
+  <section class="block" id="pareto">
+    <h3 data-i18n="paretoTitle">Reproduction IWCMC 2024 : fronts de Pareto</h3>
+    <p class="sub" data-i18n="paretoSub">Couverture radio selon le nombre de nœuds WiFi, avec ou sans jumeau, sans contrainte (µ = 0) ou avec un réseau qui survit à deux pannes de lien (µ = 3). Avec les atténuations du tableau I telles quelles, la couverture sature à 100 % ; renforcées ×30, on retrouve l'allure des figures de l'article.</p>
+    <div class="grid2">
+      <div class="card"><div class="head"><h4>µ = 0</h4><div class="seg" id="attn"></div></div><div class="chart"><svg id="chart0"></svg></div></div>
+      <div class="card"><div class="head"><h4>µ = 3</h4></div><div class="chart"><svg id="chart3"></svg></div></div>
+    </div>
+    <div class="legend" id="paretoLegend" style="padding:10px 2px 0"></div>
+  </section>
+
+  <section class="block" id="agent">
+    <h3 data-i18n="agentTitle">Agent neuro-symbolique</h3>
+    <p class="sub" data-i18n="agentSub">Un LLM local (qwen2.5 14B, 4 bits, CPU) choisit les outils et rédige les justifications ; les décisions sont prises par le code (veto SHACL sur une copie du graphe, puis ordre lexicographique sécurité &gt; accessibilité &gt; sobriété).</p>
+    <div class="grid2">
+      <div class="card"><div class="head"><h4 data-i18n="answersTitle">20 questions, réponses comparées à une référence calculée sans LLM</h4></div>
+        <div class="body"><div class="answers" id="answers"></div><div id="answer" style="margin-top:12px"></div></div></div>
+      <div class="card"><div class="head"><h4 data-i18n="decisionsTitle">4 demandes de modification</h4></div>
+        <div class="tbl"><table id="decTable"></table></div><div class="body" id="decDetail"></div></div>
+    </div>
+  </section>
+
+  <section class="block" id="perf">
+    <h3 data-i18n="perfTitle">Temps de calcul et reproduction</h3>
+    <div class="grid2">
+      <div class="card"><div class="head"><h4 id="machine"></h4></div><div class="body bars" id="bars"></div></div>
+      <div class="card"><div class="head"><h4 data-i18n="reproTitle">Reproduire ces fichiers</h4></div><div class="body">
+<pre>git clone https://github.com/elafortune/twin_hypervisor
+cd twin_hypervisor &amp;&amp; pip install -r requirements.lock
+python -m twinhyp run --ifc data/duplex_TwinHypervisor.ifc \
+  --params data/parametres.json --obs data/observations.csv \
+  --out sorties/
+python -m twinhyp valider --out sorties/
+python -m twinhyp visualiser --out sorties/</pre>
+        <p class="note" style="margin-top:12px" data-i18n="reproNote">Sans Ollama, l'agent se rejoue depuis son journal : TWINHYP_LLM_REJEU=sorties/llm_journal.jsonl … --etapes m6.</p>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="block" id="figures">
+    <h3 data-i18n="figTitle">Figures interactives produites par la chaîne</h3>
+    <p class="sub" data-i18n="figSub">Générées par python -m twinhyp visualiser, copiées sans modification (Plotly, s'ouvrent dans un nouvel onglet).</p>
+    <div class="figs" id="figs"></div>
+  </section>
+</main>
+<footer><div class="wrap" data-i18n="footer">Données : dépôt elafortune/twin_hypervisor, dossier sorties/. Page générée par scripts/twin-hypervisor/build_demo.py du portfolio.</div></footer>
+
+<script>
+(function () {
+  "use strict";
+  var I18N = {
+    fr: {}, // textes français déjà présents dans le HTML
+    en: {
+      back: "← Portfolio", title: "TwinHypervisor explorer · duplex", eyebrow: "Digital twin · fire safety · neuro-symbolic",
+      h2: "From a BIM file to guided evacuation, on the chain's real outputs",
+      p1: "An IFC model becomes a geometric twin, then a knowledge graph validated with SHACL. The chain places detectors, call points and cameras by optimisation, replays a fire sensor by sensor, and lets a local LLM agent answer questions and handle change requests under a symbolic veto.",
+      note: "This page computes nothing: it displays the files produced by the repository's single command (duplex, seed 0), which anyone can regenerate identically. Texts coming from the chain (anomalies, actions, agent justifications) are in French.",
+      evacTitle: "Twin and evacuation, step by step",
+      evacSub: "Move the slider or press play: spaces become dangerous as observations arrive (60 °C or 1,000 ppm CO), and every occupied space gets a route. Compare the static plan, Pang's 1,000 m penalty and our hard constraint F8, which answers \"no safe route\" instead of crossing the fire.",
+      level: "Level", strategy: "Strategy", layers: "Layers",
+      anomTitle: "Inconsistencies found in the model", anomSub: "Five independent layers (attribute rules, a vote between three connectivity sources, geometric invariants, SHACL, manual check in BIMvision). Click a row to locate the element on the plan.",
+      m4Title: "Fire-safety deployment: small successive MILPs", m4Sub: "Each sub-problem is solved to proven optimality with HiGHS. Devices are shown on the plan with the matching layer.",
+      paretoTitle: "IWCMC 2024 reproduction: Pareto fronts", paretoSub: "Radio coverage versus the number of WiFi nodes, with or without the twin, unconstrained (µ = 0) or with a network that survives two link failures (µ = 3). With Table I attenuations as published, coverage saturates at 100 %; strengthened ×30, the shape of the paper's figures comes back.",
+      agentTitle: "Neuro-symbolic agent", agentSub: "A local LLM (qwen2.5 14B, 4-bit, CPU) picks tools and writes justifications; decisions are made by code (SHACL veto on a copy of the graph, then the lexicographic order safety > accessibility > sobriety).",
+      answersTitle: "20 questions, answers checked against an LLM-free reference", decisionsTitle: "4 change requests",
+      perfTitle: "Compute time and reproduction", reproTitle: "Reproduce these files",
+      reproNote: "Without Ollama, the agent replays from its log: TWINHYP_LLM_REJEU=sorties/llm_journal.jsonl … --etapes m6.",
+      figTitle: "Interactive figures produced by the chain", figSub: "Generated by python -m twinhyp visualiser, copied unchanged (Plotly, open in a new tab).",
+      footer: "Data: elafortune/twin_hypervisor repository, sorties/ folder. Page generated by the portfolio's scripts/twin-hypervisor/build_demo.py."
+    }
+  };
+  var T = {
+    fr: { allLevels: "Tous", s1: "Plan statique", s2: "Dynamique F8", sp: "Pénalité Pang", det: "Détecteurs", dm: "Déclencheurs", cam: "Caméras", ano: "Anomalies",
+      alarm: "Alarme", noAlarm: "Pas d'alarme", danger: "espaces dangereux", occupied: "espaces occupés", nullRoutes: "sans route sûre", riskRoutes: "routes à travers le danger",
+      occTitle: function (t) { return "Espaces occupés à t = " + t + " s"; }, none: "Aucun espace occupé à cet instant.",
+      noRoute: "Aucune route sûre", risk: "Route à travers un espace dangereux", safe: "Route sûre", exit: "sortie",
+      legSpace: "Espace", legOff: "Non occupable", legDanger: "Dangereux", legExit: "Porte de sortie", legRoute: "Route sélectionnée", legRisk: "Route à risque",
+      clickHint: "Cliquez un espace du plan ou de la liste.", surface: "Surface", anomalies: "anomalie(s)", devices: "équipement(s)", occupable: "occupable", notOcc: "non occupable",
+      kSpaces: "espaces, 14 portes, 4 sorties", kAnom: "incohérences documentées", kDev: "équipements, MILP optimaux (gap 0)", kAlarm: "première alarme fumée", kAns: "réponses conformes à la référence", kTime: "M1 → M5 sur un PC portable",
+      thRule: "Règle", thDesc: "Constat", thTreat: "Traitement", thSub: "Sous-problème", thVal: "Valeur", thStatus: "Statut", thSize: "Taille", thTime: "Temps",
+      sDet: "Détecteurs (set cover, rayon 5 m)", sDm: "Déclencheurs (≤ 10 m d'une sortie)", sCam: "Caméras (couverture des chemins puis full-view)", sNet: "Réseau (modèle radio de M3)",
+      thDem: "Demande", thDec: "Décision", thSrc: "Source", dec: { acceptee: "acceptée", refusee: "refusée", acceptee_avec_adaptation: "acceptée avec adaptation" },
+      src: { llm: "LLM (validé)", veto_symbolique: "veto symbolique", regle: "règle" }, shapes: "Formes violées", justification: "Justification rédigée par le LLM",
+      answer: "Réponse", conforme: "conforme à la référence", nonConforme: "écart à la référence", attnT1: "Tableau I", attnX30: "×30",
+      withT: "avec jumeau", withoutT: "sans jumeau", article: "article (figures lues)", nodes: "nœuds", cov: "couverture",
+      machine: function (e) { return (e.coeurs || "?") + " cœurs logiques · Python " + (e.python || "") + " · graine " + e.graine; },
+      stage: { m1: "géométrie", m2: "graphe", m3: "IWCMC", m4: "déploiement", m5: "évacuation", m6: "agent (LLM CPU)" },
+      figs: [["plan_2d.html", "Plan 2D", "Espaces, portes, liaisons et sorties par niveau."], ["vue_3d.html", "Vue 3D", "Maquette, équipements et chemins d'évacuation."], ["voxels.html", "Voxels", "Grille et positions autorisées par lancer de rayons."], ["iwcmc.html", "Fronts IWCMC", "Les 4 scénarios contre les figures 4 et 5."]] },
+    en: { allLevels: "All", s1: "Static plan", s2: "Dynamic F8", sp: "Pang penalty", det: "Detectors", dm: "Call points", cam: "Cameras", ano: "Anomalies",
+      alarm: "Alarm", noAlarm: "No alarm", danger: "dangerous spaces", occupied: "occupied spaces", nullRoutes: "without a safe route", riskRoutes: "routes through danger",
+      occTitle: function (t) { return "Occupied spaces at t = " + t + " s"; }, none: "No occupied space at this time.",
+      noRoute: "No safe route", risk: "Route through a dangerous space", safe: "Safe route", exit: "exit",
+      legSpace: "Space", legOff: "Not occupiable", legDanger: "Dangerous", legExit: "Exit door", legRoute: "Selected route", legRisk: "Risky route",
+      clickHint: "Click a space on the plan or in the list.", surface: "Area", anomalies: "anomaly(ies)", devices: "device(s)", occupable: "occupiable", notOcc: "not occupiable",
+      kSpaces: "spaces, 14 doors, 4 exits", kAnom: "documented inconsistencies", kDev: "devices, optimal MILPs (gap 0)", kAlarm: "first smoke alarm", kAns: "answers matching the reference", kTime: "M1 → M5 on a laptop",
+      thRule: "Rule", thDesc: "Finding", thTreat: "Handling", thSub: "Sub-problem", thVal: "Value", thStatus: "Status", thSize: "Size", thTime: "Time",
+      sDet: "Detectors (set cover, 5 m radius)", sDm: "Call points (≤ 10 m from an exit)", sCam: "Cameras (path coverage then full-view)", sNet: "Network (M3 radio model)",
+      thDem: "Request", thDec: "Decision", thSrc: "Source", dec: { acceptee: "accepted", refusee: "refused", acceptee_avec_adaptation: "accepted with adaptation" },
+      src: { llm: "LLM (validated)", veto_symbolique: "symbolic veto", regle: "rule" }, shapes: "Violated shapes", justification: "Justification written by the LLM",
+      answer: "Answer", conforme: "matches the reference", nonConforme: "differs from the reference", attnT1: "Table I", attnX30: "×30",
+      withT: "with twin", withoutT: "without twin", article: "paper (read from figures)", nodes: "nodes", cov: "coverage",
+      machine: function (e) { return (e.coeurs || "?") + " logical cores · Python " + (e.python || "") + " · seed " + e.graine; },
+      stage: { m1: "geometry", m2: "graph", m3: "IWCMC", m4: "deployment", m5: "evacuation", m6: "agent (CPU LLM)" },
+      figs: [["plan_2d.html", "2D plan", "Spaces, doors, links and exits per level."], ["vue_3d.html", "3D view", "Model, devices and evacuation paths."], ["voxels.html", "Voxels", "Grid and positions allowed by ray casting."], ["iwcmc.html", "IWCMC fronts", "The 4 scenarios against figures 4 and 5."]] }
+  };
+  // ?capture=evac|anom|m4|pareto|agent|perf : n'affiche qu'une section (captures d'écran du portfolio)
+  var capture = new URLSearchParams(location.search).get("capture");
+  if (capture) {
+    document.querySelectorAll("header.bar, .intro, #kpis, footer, section.block").forEach(function (n) { if (n.id !== capture) n.hidden = true; });
+    document.body.style.paddingTop = "8px";
+  }
+  var lang = (location.hash === "#en" || (!location.hash && (navigator.language || "").slice(0, 2) === "en")) ? "en" : "fr";
+  var D, S = { level: null, strat: 2, t: 0, layers: { det: true, dm: true, cam: false, ano: false }, sel: null, attn: "x30", playing: null };
+  var NS = "http://www.w3.org/2000/svg";
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var tt = function () { return T[lang]; };
+  function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    var fr = I18N.fr;
+    document.querySelectorAll("[data-i18n]").forEach(function (n) {
+      var k = n.getAttribute("data-i18n");
+      if (!(k in fr)) fr[k] = n.innerHTML;
+      n.innerHTML = lang === "en" && I18N.en[k] ? esc(I18N.en[k]) : fr[k];
+    });
+    document.querySelectorAll(".lang button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.lang === lang)); });
+    if (D) renderAll();
+  }
+  document.querySelectorAll(".lang button").forEach(function (b) {
+    b.addEventListener("click", function () { lang = b.dataset.lang; try { history.replaceState(null, "", lang === "en" ? "#en" : location.pathname); } catch (e) {} applyLang(); });
+  });
+
+  // ---------- index ----------
+  var IDX = {};
+  function index() {
+    IDX.space = {}; D.geometrie.espaces.forEach(function (s) { IDX.space[s.id] = s; });
+    IDX.door = {}; D.geometrie.portes.forEach(function (p) { IDX.door[p.id] = p; });
+    IDX.levelZ = {}; D.geometrie.niveaux.forEach(function (n) { IDX.levelZ[n.id] = n.z; });
+    IDX.anomBySpace = {};
+    D.geometrie.anomalies.forEach(function (a) {
+      var ids = []; if (a.element && IDX.space[a.element]) ids.push(a.element);
+      D.geometrie.espaces.forEach(function (s) { if (ids.indexOf(s.id) < 0 && a.description.indexOf(s.id) >= 0) ids.push(s.id); });
+      a._spaces = ids; ids.forEach(function (id) { (IDX.anomBySpace[id] = IDX.anomBySpace[id] || []).push(a); });
+    });
+    IDX.devLevel = function (d) {
+      if (d.espace && IDX.space[d.espace]) return IDX.space[d.espace].niveau;
+      var best = null, bz = 1e9; D.geometrie.niveaux.forEach(function (n) { var dz = (d.z || 0) - n.z; if (dz >= -0.1 && dz < bz) { bz = dz; best = n.id; } }); return best;
+    };
+    var xs = [], ys = [];
+    D.geometrie.espaces.forEach(function (s) { s.poly.forEach(function (p) { xs.push(p[0]); ys.push(p[1]); }); });
+    IDX.box = { x0: Math.min.apply(null, xs) - 0.8, x1: Math.max.apply(null, xs) + 0.8, y0: Math.min.apply(null, ys) - 0.8, y1: Math.max.apply(null, ys) + 0.8 };
+    var occLevels = D.geometrie.niveaux.filter(function (n) { return D.geometrie.espaces.some(function (s) { return s.niveau === n.id && s.occupable; }); });
+    IDX.levels = occLevels.length ? occLevels : D.geometrie.niveaux;
+    S.level = IDX.levels.length > 1 ? "all" : IDX.levels[0].id;
+  }
+  var OFF = 0;
+  var X = function (x) { return OFF + (x - IDX.box.x0) * 40; };
+  var Y = function (y) { return (IDX.box.y1 - y) * 40; };
+
+  // ---------- header KPIs ----------
+  function kpis() {
+    var e = D.execution.etapes, m15 = ["m1", "m2", "m3", "m4", "m5"].reduce(function (a, k) { return a + (e[k] ? e[k].duree_s + (e[k].validation_s || 0) : 0); }, 0);
+    var dev = D.equipements.liste.length, t = tt();
+    var items = [[D.geometrie.compte.espaces, t.kSpaces], [D.geometrie.anomalies.length, t.kAnom], [dev, t.kDev],
+      [(D.evacuation.alarme_s != null ? D.evacuation.alarme_s + " s" : "—"), t.kAlarm], [D.agent.conformes + " / " + D.agent.questions, t.kAns],
+      [Math.floor(m15 / 60) + " min " + String(Math.round(m15 % 60)).padStart(2, "0"), t.kTime]];
+    $("kpis").innerHTML = items.map(function (i) { return '<div class="kpi"><b>' + esc(i[0]) + "</b><span>" + esc(i[1]) + "</span></div>"; }).join("");
+  }
+
+  // ---------- controls ----------
+  function seg(id, items, current, onPick, multi) {
+    var box = $(id); box.innerHTML = "";
+    items.forEach(function (it) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = it[1];
+      b.className = multi ? "chip" : ""; b.setAttribute("aria-pressed", String(multi ? !!current[it[0]] : current === it[0]));
+      b.addEventListener("click", function () { onPick(it[0]); }); box.appendChild(b);
+    });
+  }
+  function controls() {
+    var t = tt();
+    seg("levels", (IDX.levels.length > 1 ? [["all", t.allLevels]] : []).concat(IDX.levels.map(function (n) { return [n.id, n.nom]; })), S.level, function (v) { S.level = v; renderEvac(); controls(); });
+    seg("strats", [[1, t.s1], [0, t.sp], [2, t.s2]], S.strat, function (v) { S.strat = v; renderEvac(); controls(); });
+    seg("layers", [["det", t.det], ["dm", t.dm], ["cam", t.cam], ["ano", t.ano]], S.layers, function (v) { S.layers[v] = !S.layers[v]; renderEvac(); controls(); }, true);
+    $("legend").innerHTML = [["var(--space)", t.legSpace], ["var(--space-off)", t.legOff], ["var(--danger-fill)", t.legDanger], ["var(--exit)", t.legExit], ["var(--accent)", t.legRoute], ["var(--warn)", t.legRisk]]
+      .map(function (l) { return '<span><i style="background:' + l[0] + '"></i>' + esc(l[1]) + "</span>"; }).join("") +
+      '<span><i style="background:#e2e8f0;border-radius:50%"></i>' + esc(t.det) + '</span><span><i style="background:#fb923c"></i>' + esc(t.dm) + '</span><span><i style="background:#a78bfa"></i>' + esc(t.cam) + "</span>";
+  }
+
+  function stepAt(t) { var p = D.evacuation.pas; for (var i = p.length - 1; i >= 0; i--) if (p[i].t <= t) return p[i]; return p[0]; }
+  function routeFor(line) {
+    if (S.strat === 0) return line.penalite || null;
+    return line.route;
+  }
+  function linesAt(step) {
+    var strat = S.strat === 0 ? 2 : S.strat;
+    return step.lignes.filter(function (l) { return l.strategie === strat; });
+  }
+  function routeKind(route, dang) {
+    if (!route) return "null";
+    return route.some(function (id) { return dang.indexOf(id) >= 0; }) ? "risk" : "safe";
+  }
+
+  // ---------- plan ----------
+  function renderEvac() {
+    var t = tt(), step = stepAt(S.t), dang = step.dangereux, lines = linesAt(step), svg = $("plan");
+    svg.innerHTML = "";
+    var shown = S.level === "all" ? IDX.levels : IDX.levels.filter(function (n) { return n.id === S.level; });
+    var PW = (IDX.box.x1 - IDX.box.x0) * 40, GAP = 56, TOP = 30;
+    svg.setAttribute("viewBox", "0 0 " + (shown.length * PW + (shown.length - 1) * GAP) + " " + (Y(IDX.box.y0) + TOP));
+    var occ = {}; lines.forEach(function (l) { occ[l.espace] = l; });
+    shown.forEach(function (lvl, li) {
+    var LV = lvl.id; OFF = li * (PW + GAP);
+    var root = el("g", { transform: "translate(0," + TOP + ")" }, svg);
+    el("text", { x: OFF + PW / 2, y: -10, "text-anchor": "middle", "font-size": 14, "font-weight": 600, fill: "#94a3b8" }, root).textContent = lvl.nom;
+    var gS = el("g", {}, root), gR = el("g", {}, root), gD = el("g", {}, root), gL = el("g", {}, root);
+    D.geometrie.espaces.filter(function (s) { return s.niveau === LV; }).forEach(function (s) {
+      var isD = dang.indexOf(s.id) >= 0, sel = S.sel === s.id;
+      var p = el("polygon", { points: s.poly.map(function (q) { return X(q[0]) + "," + Y(q[1]); }).join(" "),
+        fill: isD ? "var(--danger-fill)" : (s.occupable ? "var(--space)" : "var(--space-off)"),
+        stroke: sel ? "var(--accent)" : (isD ? "var(--danger)" : "rgba(255,255,255,.22)"), "stroke-width": sel ? 3 : 1.2, style: "cursor:pointer" }, gS);
+      p.addEventListener("click", function () { S.sel = s.id; renderEvac(); });
+      var txt = el("text", { x: X(s.centre[0]), y: Y(s.centre[1]) - (occ[s.id] ? 6 : 0), "text-anchor": "middle", "font-size": 11, fill: "#e2e8f0", "font-family": "JetBrains Mono, monospace", "pointer-events": "none" }, gL);
+      txt.textContent = s.nom;
+      if (occ[s.id]) {
+        var o = el("text", { x: X(s.centre[0]), y: Y(s.centre[1]) + 9, "text-anchor": "middle", "font-size": 10, fill: "#cbd5e1", "pointer-events": "none" }, gL);
+        o.textContent = "👤 " + (occ[s.id].personnes || 0);
+      }
+      if (S.layers.ano && IDX.anomBySpace[s.id]) {
+        var c = el("circle", { cx: X(s.poly[0][0]) + 10, cy: Y(s.poly[0][1]) - 10, r: 7, fill: "var(--warn)" }, gL);
+        var tx = el("text", { x: X(s.poly[0][0]) + 10, y: Y(s.poly[0][1]) - 6.5, "text-anchor": "middle", "font-size": 9, "font-weight": 700, fill: "#0f172a", "pointer-events": "none" }, gL);
+        tx.textContent = IDX.anomBySpace[s.id].length; c.appendChild(el("title", {})).textContent = IDX.anomBySpace[s.id].map(function (a) { return a.regle; }).join(", ");
+      }
+    });
+    D.geometrie.escaliers.forEach(function (st) {
+      var a = IDX.space[st.de], b = IDX.space[st.vers];
+      if (!st.pied || !st.tete || !((a && a.niveau === LV) || (b && b.niveau === LV))) return;
+      el("line", { x1: X(st.pied[0]), y1: Y(st.pied[1]), x2: X(st.tete[0]), y2: Y(st.tete[1]), stroke: "#94a3b8", "stroke-width": 2, "stroke-dasharray": "3 3" }, gS);
+    });
+    D.geometrie.portes.forEach(function (p) {
+      var onLevel = p.niveau === LV || p.espaces.some(function (id) { return IDX.space[id] && IDX.space[id].niveau === LV; });
+      if (!onLevel) return;
+      el("rect", { x: X(p.xy[0]) - (p.sortie ? 6 : 3.5), y: Y(p.xy[1]) - (p.sortie ? 6 : 3.5), width: p.sortie ? 12 : 7, height: p.sortie ? 12 : 7, rx: 2,
+        fill: p.sortie ? "var(--exit)" : "#64748b" }, gD);
+    });
+    // devices
+    D.equipements.liste.forEach(function (d) {
+      if (IDX.devLevel(d) !== LV) return;
+      if (d.type === "SmokeDetector" || d.type === "HeatDetector") { if (S.layers.det) el("circle", { cx: X(d.x), cy: Y(d.y), r: 4.5, fill: "#e2e8f0", stroke: "#0f172a", "stroke-width": 1 }, gD); }
+      else if (d.type === "ManualCallPoint") { if (S.layers.dm) el("rect", { x: X(d.x) - 4.5, y: Y(d.y) - 4.5, width: 9, height: 9, fill: "#fb923c", stroke: "#0f172a" }, gD); }
+      else if (d.type === "Camera" && S.layers.cam) {
+        var a = (d.orientation || 0) * Math.PI / 180, r = 22, cx = X(d.x), cy = Y(d.y), h = Math.PI / 4;
+        el("path", { d: "M" + cx + "," + cy + " L" + (cx + r * Math.cos(a - h)) + "," + (cy - r * Math.sin(a - h)) + " A" + r + "," + r + " 0 0 0 " + (cx + r * Math.cos(a + h)) + "," + (cy - r * Math.sin(a + h)) + " Z",
+          fill: "rgba(167,139,250,.22)", stroke: "#a78bfa", "stroke-width": 1 }, gD);
+        el("circle", { cx: cx, cy: cy, r: 3.5, fill: "#a78bfa" }, gD);
+      }
+    });
+    // routes
+    lines.forEach(function (l) {
+      var route = routeFor(l), kind = routeKind(route, dang), s = IDX.space[l.espace];
+      if (!s || (s.niveau !== LV && !(route || []).some(function (id) { return IDX.space[id] && IDX.space[id].niveau === LV; }))) return;
+      if (!route) {
+        if (s.niveau === LV) {
+          el("circle", { cx: X(s.centre[0]), cy: Y(s.centre[1]), r: 14, fill: "none", stroke: "var(--danger)", "stroke-width": 2.5 }, gR);
+          el("line", { x1: X(s.centre[0]) - 10, y1: Y(s.centre[1]) + 10, x2: X(s.centre[0]) + 10, y2: Y(s.centre[1]) - 10, stroke: "var(--danger)", "stroke-width": 2.5 }, gR);
+        }
+        return;
+      }
+      var pts = route.map(function (id) { return IDX.space[id]; }).filter(function (sp) { return sp && sp.niveau === LV; }).map(function (sp) { return [X(sp.centre[0]), Y(sp.centre[1])]; });
+      var door = l.sortie && IDX.door[l.sortie];
+      if (door && IDX.space[route[route.length - 1]] && IDX.space[route[route.length - 1]].niveau === LV) pts.push([X(door.xy[0]), Y(door.xy[1])]);
+      if (pts.length < 2) return;
+      var sel = S.sel === l.espace;
+      el("polyline", { points: pts.map(function (p) { return p.join(","); }).join(" "), fill: "none",
+        stroke: kind === "risk" ? "var(--warn)" : "var(--accent)", "stroke-width": sel ? 4 : 2.2, "stroke-opacity": S.sel && !sel ? .35 : .95,
+        "stroke-dasharray": kind === "risk" ? "6 4" : "none", "stroke-linecap": "round", "stroke-linejoin": "round" }, gR);
+      var last = pts[pts.length - 1]; el("circle", { cx: last[0], cy: last[1], r: 3.5, fill: kind === "risk" ? "var(--warn)" : "var(--accent)" }, gR);
+    });
+    });
+    OFF = 0;
+    // status + side list
+    $("t").value = String(D.evacuation.pas.indexOf(step)); $("tlabel").textContent = step.t + " s";
+    var alarmOn = D.evacuation.alarme_s != null && step.t >= D.evacuation.alarme_s;
+    var nNull = lines.filter(function (l) { return !routeFor(l); }).length, nRisk = lines.filter(function (l) { return routeKind(routeFor(l), dang) === "risk"; }).length;
+    $("status").innerHTML = '<span class="pill ' + (alarmOn ? "on" : "ok") + '">' + esc(alarmOn ? t.alarm + " (" + D.evacuation.alarme_s + " s)" : t.noAlarm) + "</span>" +
+      '<span class="pill' + (dang.length ? " on" : "") + '">' + dang.length + " " + esc(t.danger) + "</span>" +
+      '<span class="pill">' + lines.length + " " + esc(t.occupied) + "</span>" +
+      '<span class="pill' + (nNull ? " on" : "") + '">' + nNull + " " + esc(t.nullRoutes) + "</span>" +
+      '<span class="pill' + (nRisk ? " on" : "") + '">' + nRisk + " " + esc(t.riskRoutes) + "</span>";
+    $("occTitle").textContent = t.occTitle(step.t);
+    var name = function (id) { var s = IDX.space[id]; return s ? s.nom : id; };
+    $("occ").innerHTML = lines.length ? lines.map(function (l) {
+      var route = routeFor(l), kind = routeKind(route, dang);
+      var msg = kind === "null" ? t.noRoute : (kind === "risk" ? t.risk : t.safe);
+      if (S.strat !== 0 && l.action) msg = kind === "safe" || kind === "null" ? l.action : t.risk + " · " + l.action;
+      return '<div class="occ" role="option" tabindex="0" data-id="' + esc(l.espace) + '" aria-selected="' + (S.sel === l.espace) + '"><div class="top"><span>' + esc(name(l.espace)) +
+        " <small>" + esc((IDX.space[l.espace] || {}).nom_long || "") + "</small></span><small>👤 " + (l.personnes || 0) + "</small></div>" +
+        '<div class="r">' + (route ? esc(route.map(name).join(" → ")) + (l.distance != null && S.strat !== 0 ? " · " + l.distance.toFixed(1) + " m" : "") : "—") + "</div>" +
+        '<div class="a ' + kind + '">' + esc(msg) + "</div></div>";
+    }).join("") : '<div class="empty">' + esc(t.none) + "</div>";
+    $("occ").querySelectorAll(".occ").forEach(function (n) {
+      var pick = function () { S.sel = n.dataset.id; var s = IDX.space[S.sel]; if (s && S.level !== "all" && s.niveau !== S.level) { S.level = s.niveau; controls(); } renderEvac(); };
+      n.addEventListener("click", pick); n.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+    });
+    renderDetail();
+  }
+  function renderDetail() {
+    var t = tt(), s = S.sel && IDX.space[S.sel];
+    if (!s) { $("detail").textContent = t.clickHint; return; }
+    var an = IDX.anomBySpace[s.id] || [], devs = D.equipements.liste.filter(function (d) { return d.espace === s.id; });
+    $("detail").innerHTML = "<b>" + esc(s.nom) + "</b> " + esc(s.nom_long || "") + " · <span class='mono'>" + esc(s.id) + "</span><br>" +
+      esc(t.surface) + " " + (s.surface != null ? s.surface + " m²" : "—") + " · " + esc(s.occupable ? t.occupable : t.notOcc) + " · " + devs.length + " " + esc(t.devices) +
+      (an.length ? "<br>" + an.length + " " + esc(t.anomalies) + " : " + an.map(function (a) { return "<span class='tag'>" + esc(a.regle) + "</span>"; }).join(" ") : "");
+  }
+
+  // ---------- tables ----------
+  function anomTable() {
+    var t = tt();
+    $("anomTable").innerHTML = "<tr><th>" + esc(t.thRule) + "</th><th>" + esc(t.thDesc) + "</th><th>" + esc(t.thTreat) + "</th></tr>" +
+      D.geometrie.anomalies.map(function (a, i) {
+        return '<tr class="' + (a._spaces.length ? "clickable" : "") + '" data-i="' + i + '"><td><span class="tag">' + esc(a.regle) + "</span></td><td>" + esc(a.description) + "</td><td>" + esc(a.traitement) + "</td></tr>";
+      }).join("");
+    $("anomTable").querySelectorAll("tr.clickable").forEach(function (tr) {
+      tr.addEventListener("click", function () {
+        var a = D.geometrie.anomalies[+tr.dataset.i], s = IDX.space[a._spaces[0]]; S.sel = s.id; if (S.level !== "all") S.level = s.niveau; S.layers.ano = true;
+        controls(); renderEvac(); $("evac").scrollIntoView({ behavior: "smooth" });
+      });
+    });
+  }
+  function m4Table() {
+    var t = tt(), sp = D.equipements.sous_problemes, r = D.equipements.reseau;
+    var row = function (lab, o, size) { return "<tr><td>" + esc(lab) + "</td><td class='mono'>" + esc(o.valeur) + "</td><td><span class='tag'>" + esc(o.statut) + " · gap " + esc(o.gap_relatif) + "</span></td><td class='mono'>" + esc(size) + "</td><td class='mono'>" + esc(o.temps_s) + " s</td></tr>"; };
+    $("m4Table").innerHTML = "<tr><th>" + esc(t.thSub) + "</th><th>" + esc(t.thVal) + "</th><th>" + esc(t.thStatus) + "</th><th>" + esc(t.thSize) + "</th><th>" + esc(t.thTime) + "</th></tr>" +
+      (sp.detecteurs ? row(t.sDet, sp.detecteurs, sp.detecteurs.variables + " var. × " + sp.detecteurs.contraintes + " contr.") : "") +
+      (sp.declencheurs ? row(t.sDm, sp.declencheurs, sp.declencheurs.variables + " var.") : "") +
+      (sp.cameras ? row(t.sCam, sp.cameras, sp.cameras.candidats + " cand. × " + sp.cameras.cellules + " cell. · full-view " + Math.round(sp.cameras.full_view_global * 100) + " %") : "") +
+      "<tr><td>" + esc(t.sNet) + "</td><td class='mono'>λ = " + esc(r.arete_connexite) + "</td><td><span class='tag'>" + esc(r.composantes) + " comp.</span></td><td class='mono'>" + esc(r.aretes) + " arêtes</td><td></td></tr>";
+  }
+
+  // ---------- pareto ----------
+  var SC = [["avec jumeau", "#60a5fa", ""], ["sans jumeau", "#fbbf24", "6 4"]];
+  function chart(id, mu) {
+    var t = tt(), fronts = D.pareto[S.attn === "x30" && D.pareto.attenuation_x30 ? "attenuation_x30" : "tableau_I"], svg = $(id);
+    var W = 520, H = 300, l = 46, r = 14, tp = 14, b = 40; svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.innerHTML = "";
+    var Xn = function (n) { return l + (n - 1) / 9 * (W - l - r); }, Yc = function (c) { return tp + (1 - (c - 0.3) / 0.72) * (H - tp - b); };
+    [0.4, 0.6, 0.8, 1.0].forEach(function (c) {
+      el("line", { x1: l, x2: W - r, y1: Yc(c), y2: Yc(c), stroke: "rgba(255,255,255,.07)" }, svg);
+      el("text", { x: l - 8, y: Yc(c) + 4, "text-anchor": "end", "font-size": 11, fill: "#94a3b8" }, svg).textContent = Math.round(c * 100) + " %";
+    });
+    for (var n = 1; n <= 10; n++) el("text", { x: Xn(n), y: H - b + 18, "text-anchor": "middle", "font-size": 11, fill: "#94a3b8" }, svg).textContent = n;
+    el("text", { x: (l + W - r) / 2, y: H - 6, "text-anchor": "middle", "font-size": 11, fill: "#64748b" }, svg).textContent = t.nodes;
+    SC.forEach(function (sc) {
+      var f = fronts[sc[0] + ", mu=" + mu] || [], art = f.filter(function (p) { return p.article != null; });
+      if (art.length > 1) el("polyline", { points: art.map(function (p) { return Xn(p.n) + "," + Yc(p.article); }).join(" "), fill: "none", stroke: sc[1], "stroke-opacity": .35, "stroke-width": 1.5, "stroke-dasharray": "2 3" }, svg);
+      art.forEach(function (p) { el("circle", { cx: Xn(p.n), cy: Yc(p.article), r: 2.5, fill: "none", stroke: sc[1], "stroke-opacity": .5 }, svg); });
+      if (f.length) el("polyline", { points: f.map(function (p) { return Xn(p.n) + "," + Yc(Math.max(.3, p.couverture)); }).join(" "), fill: "none", stroke: sc[1], "stroke-width": 2.4, "stroke-dasharray": sc[2] }, svg);
+      f.forEach(function (p) { var c = el("circle", { cx: Xn(p.n), cy: Yc(Math.max(.3, p.couverture)), r: 3.6, fill: sc[1] }, svg); el("title", {}, c).textContent = sc[0] + " · n = " + p.n + " · " + (p.couverture * 100).toFixed(1) + " % · " + (p.qualite != null ? p.qualite + " dBm" : ""); });
+    });
+  }
+  function pareto() {
+    var t = tt();
+    seg("attn", [["t1", t.attnT1], ["x30", t.attnX30]], S.attn, function (v) { S.attn = v; pareto(); });
+    chart("chart0", 0); chart("chart3", 3);
+    $("paretoLegend").innerHTML = '<span><i style="background:#60a5fa"></i>' + esc(t.withT) + '</span><span><i style="background:#fbbf24"></i>' + esc(t.withoutT) +
+      '</span><span><i style="background:transparent;border:1px dashed #94a3b8"></i>' + esc(t.article) + "</span>";
+  }
+
+  // ---------- agent ----------
+  var curQ = 0, curD = 0;
+  function agent() {
+    var t = tt(), A = D.agent;
+    $("answers").innerHTML = A.reponses.map(function (q, i) { return '<button type="button" class="' + (q.conforme === false ? "ko" : "") + '" aria-pressed="' + (i === curQ) + '" data-i="' + i + '">' + esc(q.id) + "</button>"; }).join("");
+    $("answers").querySelectorAll("button").forEach(function (b) { b.addEventListener("click", function () { curQ = +b.dataset.i; agent(); }); });
+    var q = A.reponses[curQ], rep = Array.isArray(q.reponse) ? q.reponse.map(function (id) { return IDX.space[id] ? IDX.space[id].nom : (IDX.door[id] ? "porte " + id.slice(-4) : id); }).join(", ") : q.reponse;
+    $("answer").innerHTML = "<b>" + esc(q.id) + "</b> · " + esc(q.question || "") + "<br><span class='mono'>" + esc(t.answer) + " : " + esc(rep) + "</span> · <span class='" + (q.conforme === false ? "dec-refusee" : "dec-acceptee") + "'>" + esc(q.conforme === false ? t.nonConforme : t.conforme) + "</span>";
+    $("decTable").innerHTML = "<tr><th>" + esc(t.thDem) + "</th><th>" + esc(t.thDec) + "</th><th>" + esc(t.thSrc) + "</th></tr>" + A.decisions.map(function (d, i) {
+      return '<tr class="clickable" data-i="' + i + '"' + (i === curD ? ' style="background:rgba(96,165,250,.06)"' : "") + "><td><b>" + esc(d.demande) + (d.espace && IDX.space[d.espace] ? " · " + esc(IDX.space[d.espace].nom) : "") + "</b> <span class='mono' style='color:#94a3b8'>" + esc(d.action) + "</span></td><td class='dec-" + esc(d.decision) + "'>" + esc(t.dec[d.decision] || d.decision) + "</td><td><span class='tag'>" + esc(t.src[d.source] || d.source) + "</span></td></tr>";
+    }).join("");
+    $("decTable").querySelectorAll("tr.clickable").forEach(function (tr) { tr.addEventListener("click", function () { curD = +tr.dataset.i; agent(); }); });
+    var d = A.decisions[curD];
+    $("decDetail").innerHTML = (d.formes.length ? "<b>" + esc(t.shapes) + "</b> : " + d.formes.map(function (f) { return "<span class='tag'>" + esc(f) + "</span>"; }).join(" ") + "<br>" : "") +
+      "<b>" + esc(t.justification) + "</b><br>" + esc(d.justification);
+  }
+
+  // ---------- perf / figures ----------
+  function perf() {
+    var t = tt(), e = D.execution.etapes, max = Math.max.apply(null, Object.keys(e).map(function (k) { return e[k].duree_s + (e[k].validation_s || 0); }));
+    $("machine").textContent = t.machine(D.execution);
+    $("bars").innerHTML = Object.keys(e).map(function (k) {
+      var d = e[k].duree_s, v = e[k].validation_s || 0;
+      return '<div class="row"><span class="mono">' + k.toUpperCase() + '</span><div><div class="track" title="' + esc(t.stage[k] || k) + '"><div class="fill" style="width:' + (100 * Math.sqrt(d + v) / Math.sqrt(max)) + '%"></div></div><div style="font-size:12px;color:#94a3b8;margin-top:2px">' + esc(t.stage[k] || k) + "</div></div><span class='v'>" + (d >= 60 ? (d / 60).toFixed(1) + " min" : d.toFixed(1) + " s") + "</span></div>";
+    }).join("") + "<p class='note' style='margin-top:10px'>√ " + (lang === "en" ? "scale (M6 dominates)" : "échelle racine (M6 domine)") + "</p>";
+    $("figs").innerHTML = t.figs.map(function (f) { return '<a class="fig" href="figures/' + f[0] + '" target="_blank" rel="noopener"><b>' + esc(f[1]) + " ↗</b><span>" + esc(f[2]) + "</span></a>"; }).join("");
+  }
+
+  function renderAll() { kpis(); controls(); renderEvac(); anomTable(); m4Table(); pareto(); agent(); perf(); $("play").setAttribute("aria-label", lang === "en" ? "Play" : "Lecture"); }
+
+  // ---------- timeline ----------
+  $("t").addEventListener("input", function () { S.t = D.evacuation.pas[+this.value].t; renderEvac(); });
+  $("play").addEventListener("click", function () {
+    var btn = this;
+    if (S.playing) { clearInterval(S.playing); S.playing = null; btn.textContent = "▶"; return; }
+    var i = D.evacuation.pas.indexOf(stepAt(S.t)); if (i >= D.evacuation.pas.length - 1) i = -1;
+    btn.textContent = "❚❚";
+    S.playing = setInterval(function () {
+      i++; if (i >= D.evacuation.pas.length) { clearInterval(S.playing); S.playing = null; btn.textContent = "▶"; return; }
+      S.t = D.evacuation.pas[i].t; renderEvac();
+    }, 450);
+  });
+
+  fetch("data.json").then(function (r) { return r.json(); }).then(function (data) {
+    D = data; index(); $("t").max = String(D.evacuation.pas.length - 1);
+    var hit = D.evacuation.pas.filter(function (p) { return p.t === 200; })[0]; S.t = hit ? 200 : 0;
+    var firstOcc = linesAt(stepAt(S.t))[0]; S.sel = firstOcc ? firstOcc.espace : null;
+    // écran étroit : un seul niveau (celui de l'espace sélectionné), les deux côte à côte seraient illisibles
+    if (window.innerWidth < 640 && S.level === "all" && S.sel && IDX.space[S.sel]) S.level = IDX.space[S.sel].niveau;
+    // vue initiale paramétrable : ?t=200&niveau=Level%201&strategie=1&calques=det,cam&espace=A203
+    var q = new URLSearchParams(location.search);
+    if (q.has("t")) { var tq = +q.get("t"); S.t = D.evacuation.pas.reduce(function (a, p) { return p.t <= tq ? p.t : a; }, 0); }
+    if (q.has("strategie")) S.strat = Math.max(0, Math.min(2, +q.get("strategie")));
+    if (q.has("niveau")) { var nq = IDX.levels.filter(function (n) { return n.nom === q.get("niveau"); })[0]; if (nq) S.level = nq.id; }
+    if (q.has("calques")) { var cq = q.get("calques").split(","); Object.keys(S.layers).forEach(function (k) { S.layers[k] = cq.indexOf(k) >= 0; }); }
+    if (q.has("espace")) { var sq = D.geometrie.espaces.filter(function (s) { return s.nom === q.get("espace") && (S.level === "all" || s.niveau === S.level); })[0]; S.sel = sq ? sq.id : null; }
+    applyLang();
+  }).catch(function () {
+    $("kpis").innerHTML = '<div class="kpi"><b>data.json</b><span>' + (lang === "en" ? "could not be loaded: serve this folder over HTTP." : "introuvable : servir ce dossier en HTTP.") + "</span></div>";
+  });
+  applyLang();
+})();
+</script>
+</body>
+</html>
