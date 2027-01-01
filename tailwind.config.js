@@ -1,30 +1,20 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['"Archivo Variable"', 'system-ui', 'sans-serif'],
+      },
       colors: {
-        primary: {
-          50: '#eff6ff',
-          100: '#dbeafe',
-          200: '#bfdbfe',
-          300: '#93c5fd',
-          400: '#60a5fa',
-          500: '#3b82f6',
-          600: '#2563eb',
-          700: '#1d4ed8',
-          800: '#1e40af',
-          900: '#1e3a8a',
-          950: '#172554',
-        },
-        dark: {
-          DEFAULT: '#0f172a',
-          light: '#1e293b',
-          lighter: '#334155',
-        },
+        ink: '#12261F',
+        muted: '#4C6058',
+        pine: { DEFAULT: '#0E3B30', light: '#1D5446', pale: '#B5CDC4' },
+        leaf: '#0A6B4F',
+        sun: '#F6D55C',
+        mist: '#EEF3F0',
+        line: '#D3DED8',
+        before: '#A9B9B1',
       },
     },
   },

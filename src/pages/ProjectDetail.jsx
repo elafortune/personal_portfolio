@@ -1,173 +1,85 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import ResearchSection from '../components/projects/ResearchSection';
 import CodeSection from '../components/projects/CodeSection';
 import TransmissionSection from '../components/projects/TransmissionSection';
+import BeforeAfter from '../components/projects/BeforeAfter';
 import { useLanguage } from '../context/LanguageContext';
+import { featuredProjects, otherProjects } from '../data/highlights';
+import { formatMonth } from '../utils/period';
 
-const SECTION_IDS = ['presentation', 'code', 'resultats'];
+const SECTIONS = [
+  { id: 'presentation', labelKey: 'projectdetail_tab_presentation', field: 'research' },
+  { id: 'code', labelKey: 'projectdetail_tab_code', field: 'code' },
+  { id: 'resultats', labelKey: 'projectdetail_tab_results', field: 'transmission' },
+];
 
-function ProjectDetail({ project, onBack }) {
+function ProjectDetail({ project }) {
   const { t, lang } = useLanguage();
-  const SECTIONS = [
-    { id: 'presentation', label: t('projectdetail_tab_presentation'), num: '01' },
-    { id: 'code', label: t('projectdetail_tab_code'), num: '02' },
-    { id: 'resultats', label: t('projectdetail_tab_results'), num: '03' }
-  ];
-  const [activeSection, setActiveSection] = useState('presentation');
-  const contentRef = useRef(null);
-
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, []);
+  const [active, setActive] = useState('presentation');
+  const sections = SECTIONS.filter((s) => project[s.field]);
+  const featured = featuredProjects.find((p) => p.id === project.id);
+  const other = otherProjects.find((p) => p.id === project.id);
+  const result = featured ? featured[lang].value : other?.[lang].result;
 
   useEffect(() => {
     const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActiveSection(entry.target.id);
-          }
-        });
-      },
-      { rootMargin: '-30% 0px -60% 0px', threshold: 0 }
+      (entries) => entries.forEach((e) => {
+        if (e.isIntersecting) setActive(e.target.id);
+        else if (e.target.id === 'presentation' && e.boundingClientRect.top > 0) setActive('presentation');
+      }),
+      { rootMargin: '-30% 0px -60% 0px' }
     );
-
-    SECTION_IDS.forEach((id) => {
+    SECTIONS.forEach(({ id }) => {
       const el = document.getElementById(id);
       if (el) observer.observe(el);
     });
-
     return () => observer.disconnect();
   }, []);
 
-  const scrollToSection = (id) => {
-    const el = document.getElementById(id);
-    if (el) {
-      const offset = 120;
-      const top = el.getBoundingClientRect().top + window.scrollY - offset;
-      window.scrollTo({ top, behavior: 'smooth' });
-    }
-  };
-
-  const handleBack = () => {
-    onBack();
-    setTimeout(() => {
-      document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' });
-    }, 80);
-  };
-
   return (
-    <div className="min-h-screen bg-dark">
-      {/* Sticky header */}
-      <header className="sticky top-0 z-40 bg-dark/95 backdrop-blur-md border-b border-white/5">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <div className="flex items-center justify-between py-3 gap-4">
-            <button
-              onClick={handleBack}
-              className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors text-sm flex-shrink-0 group"
-            >
-              <svg className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
-              <span className="hidden sm:inline">{t('projectdetail_back_short')}</span>
-            </button>
-
-            <h1 className="text-white font-bold text-sm sm:text-base truncate">
-              {project.title}
-            </h1>
-
-            <span className="flex-shrink-0 bg-white/5 text-gray-300 text-xs px-3 py-1 rounded-full border border-white/10">
-              {project.category}
-            </span>
-          </div>
-
-          {/* Section tabs */}
-          <div className="flex border-t border-white/5">
-            {SECTIONS.map((section) => (
-              <button
-                key={section.id}
-                onClick={() => scrollToSection(section.id)}
-                className={`px-4 sm:px-6 py-2.5 text-xs font-mono font-semibold tracking-wider uppercase transition-all duration-200 border-b-2 ${
-                  activeSection === section.id
-                    ? 'text-primary-400 border-primary-400'
-                    : 'text-gray-500 border-transparent hover:text-gray-300'
-                }`}
-              >
-                <span className="hidden sm:inline">{section.num} </span>
-                {section.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </header>
-
-      {/* Project hero */}
-      <div className="border-b border-white/5 bg-dark-light">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 md:py-14">
-          <div className="max-w-3xl">
-            <div className="flex flex-wrap items-center gap-3 mb-5">
-              <span className="text-gray-500 text-sm">
-                {new Date(project.date).toLocaleDateString(lang === 'en' ? 'en-US' : 'fr-FR', { year: 'numeric', month: 'long' })}
-              </span>
-              {project.liveUrl && (
-                <span className="flex items-center gap-1.5 text-green-400 text-xs">
-                  <span className="w-1.5 h-1.5 rounded-full bg-green-400" />
-                  {t('projectdetail_online')}
-                </span>
-              )}
-            </div>
-            <h2 className="text-3xl md:text-4xl font-bold text-white mb-4 leading-tight">
-              {project.title}
-            </h2>
-            <p className="text-gray-400 leading-relaxed mb-6">
-              {project.shortDescription}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {project.technologies.map((tech, i) => (
-                <span key={i} className="text-xs bg-dark-lighter text-gray-300 px-3 py-1.5 rounded-lg border border-white/5">
-                  {tech}
-                </span>
-              ))}
-            </div>
+    <article>
+      <div className="bg-mist">
+        <div className="wrap py-8 md:py-12">
+          <a href="#projects" className="link tap">{t('projectdetail_back_full')}</a>
+          <h1 className="mt-4 text-3xl md:text-[2.6rem] leading-[1.12] max-w-4xl">{project.title}</h1>
+          {result && <p className="mt-5 text-xl font-semibold text-leaf max-w-3xl">{result}</p>}
+          <p className="mt-4 max-w-3xl text-muted">{project.shortDescription}</p>
+          <p className="mt-5 max-w-3xl text-base text-muted">
+            {project.technologies.join(', ')}
+            <span className="block first-letter:uppercase">{formatMonth(project.date, lang)}</span>
+          </p>
+          <div className="mt-3 flex flex-wrap gap-x-6">
+            {project.liveUrl && <a href={project.liveUrl} target="_blank" rel="noopener noreferrer" className="link tap">{t('work_demo')}</a>}
+            {project.githubUrl && <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="link tap">{t('code_view_source')}</a>}
           </div>
         </div>
       </div>
 
-      {/* Content */}
-      <div ref={contentRef} className="max-w-6xl mx-auto px-4 sm:px-6 py-12 md:py-16">
+      <div className="sticky top-[68px] z-30 bg-white border-b border-line">
+        <div className="wrap flex gap-6 sm:gap-9">
+          {sections.map((section) => (
+            <button
+              key={section.id}
+              type="button"
+              aria-current={active === section.id ? 'true' : undefined}
+              onClick={() => document.getElementById(section.id)?.scrollIntoView()}
+              className={`min-h-[48px] border-b-[3px] transition-colors ${
+                active === section.id ? 'font-semibold border-leaf' : 'text-muted border-transparent hover:text-ink'
+              }`}
+            >
+              {t(section.labelKey)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="wrap py-12 md:py-16">
+        {project.id === 'object-removal-diffusion' && <div className="mb-16"><BeforeAfter /></div>}
         <ResearchSection project={project} />
         <CodeSection project={project} />
         <TransmissionSection project={project} />
       </div>
-
-      {/* Bottom nav */}
-      <div className="border-t border-white/5 bg-dark-light">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex items-center justify-between">
-          <button
-            onClick={handleBack}
-            className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors text-sm group"
-          >
-            <svg className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-            {t('projectdetail_back_full')}
-          </button>
-          {project.liveUrl && (
-            <a
-              href={project.liveUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 text-primary-400 hover:text-primary-300 transition-colors text-sm"
-            >
-              {t('projectdetail_view_live')}
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-              </svg>
-            </a>
-          )}
-        </div>
-      </div>
-    </div>
+    </article>
   );
 }
 

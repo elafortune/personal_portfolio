@@ -3,166 +3,94 @@
 @tailwind utilities;
 
 @layer base {
-  body {
-    @apply bg-dark text-white min-h-screen font-sans antialiased overflow-x-hidden;
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
   }
 
-  h1, h2, h3, h4, h5, h6 {
+  body {
+    @apply bg-white text-ink min-h-screen font-sans antialiased;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+
+  h1, h2, h3, h4 {
     @apply font-semibold;
+    font-stretch: 112%;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 3px solid theme('colors.leaf');
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  .on-pine :focus-visible {
+    outline-color: theme('colors.sun');
   }
 }
 
 @layer components {
-  .btn-primary {
-    @apply px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white font-medium rounded-lg transition-colors duration-200;
+  .wrap {
+    @apply max-w-6xl mx-auto px-5 sm:px-8;
   }
 
-  .btn-secondary {
-    @apply px-6 py-3 bg-dark-light hover:bg-dark-lighter border border-primary-600 text-white font-medium rounded-lg transition-colors duration-200;
+  .section-title {
+    @apply text-3xl md:text-[2.5rem] leading-[1.1];
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center min-h-[48px] px-5 font-semibold rounded-md transition-colors duration-200;
+  }
+
+  .btn-sun {
+    @apply btn bg-sun text-ink hover:bg-white;
+  }
+
+  .btn-outline {
+    @apply btn border border-pine-pale/60 text-white hover:bg-pine-light;
+  }
+
+  .link {
+    @apply font-semibold text-leaf underline decoration-leaf/35 underline-offset-4 hover:decoration-leaf transition-colors;
+  }
+
+  .tap {
+    @apply inline-flex items-center min-h-[44px];
   }
 }
 
 @layer utilities {
-  /* Line clamp utilities */
-  .line-clamp-1 {
-    display: -webkit-box;
-    -webkit-line-clamp: 1;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+  .tnum {
+    font-variant-numeric: tabular-nums;
   }
 
-  .line-clamp-2 {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+  /* One-time hero moment: each bar moves from the baseline to the measured result */
+  .bar-result {
+    transform-origin: left;
+    animation: measure 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
 
-  .line-clamp-3 {
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  /* Smooth scrolling */
-  html {
-    scroll-behavior: smooth;
-  }
-
-  /* Custom scrollbar */
-  ::-webkit-scrollbar {
-    width: 10px;
-  }
-
-  ::-webkit-scrollbar-track {
-    @apply bg-dark;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    @apply bg-primary-600 rounded-full;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    @apply bg-primary-700;
-  }
-
-  /* Animations */
-  @keyframes fadeIn {
+  @keyframes measure {
     from {
-      opacity: 0;
-      transform: translateY(20px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
+      width: var(--from);
     }
   }
 
-  @keyframes slideInLeft {
-    from {
-      opacity: 0;
-      transform: translateX(-30px);
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
     }
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
 
-  @keyframes slideInRight {
-    from {
-      opacity: 0;
-      transform: translateX(30px);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0);
+    .bar-result {
+      animation: none;
     }
   }
 
-  @keyframes scaleIn {
-    from {
-      opacity: 0;
-      transform: scale(0.9);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-
-  .animate-fadeIn {
-    animation: fadeIn 0.6s ease-out;
-  }
-
-  .animate-slideInLeft {
-    animation: slideInLeft 0.6s ease-out;
-  }
-
-  .animate-slideInRight {
-    animation: slideInRight 0.6s ease-out;
-  }
-
-  .animate-scaleIn {
-    animation: scaleIn 0.4s ease-out;
-  }
-
-  /* Delay utilities for staggered animations */
-  .delay-100 {
-    animation-delay: 100ms;
-  }
-
-  .delay-200 {
-    animation-delay: 200ms;
-  }
-
-  .delay-300 {
-    animation-delay: 300ms;
-  }
-
-  .delay-400 {
-    animation-delay: 400ms;
-  }
-
-  /* KaTeX dark theme overrides */
   .katex {
-    color: #e2e8f0;
     font-size: 1.05em;
-  }
-
-  .katex .mord,
-  .katex .mbin,
-  .katex .mrel,
-  .katex .mopen,
-  .katex .mclose,
-  .katex .mpunct,
-  .katex .minner {
-    color: #e2e8f0;
-  }
-
-  .katex .mop {
-    color: #93c5fd;
   }
 
   .katex-display {

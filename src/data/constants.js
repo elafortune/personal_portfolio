@@ -1,11 +1,10 @@
 // Navigation links
 export const NAV_LINKS = [
-  { id: 'home', labelKey: 'nav_home', href: '#home' },
   { id: 'projects', labelKey: 'nav_projects', href: '#projects' },
+  { id: 'method', labelKey: 'nav_method', href: '#method' },
   { id: 'skills', labelKey: 'nav_skills', href: '#skills' },
-  { id: 'about', labelKey: 'nav_about', href: '#about' },
-  { id: 'contact', labelKey: 'nav_contact', href: '#contact' },
-  { id: 'web-creation', labelKey: 'nav_web_creation', href: '#web-creation' }
+  { id: 'about', labelKey: 'nav_background', href: '#about' },
+  { id: 'contact', labelKey: 'nav_contact', href: '#contact' }
 ];
 
 // Animation durations (in milliseconds)

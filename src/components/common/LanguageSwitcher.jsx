@@ -1,33 +1,30 @@
 import { useLanguage } from '../../context/LanguageContext';
 
-function LanguageSwitcher({ className = '' }) {
+const LANGS = [
+  { code: 'fr', label: 'Français' },
+  { code: 'en', label: 'English' },
+];
+
+function LanguageSwitcher() {
   const { lang, setLang } = useLanguage();
 
-  const flagClass = (code) =>
-    `text-lg leading-none rounded p-1 transition-opacity ${
-      lang === code ? 'opacity-100' : 'opacity-40 hover:opacity-70'
-    }`;
-
   return (
-    <div className={`flex items-center gap-1 ${className}`}>
-      <button
-        type="button"
-        onClick={() => setLang('fr')}
-        aria-label="Passer en français"
-        aria-pressed={lang === 'fr'}
-        className={flagClass('fr')}
-      >
-        🇫🇷
-      </button>
-      <button
-        type="button"
-        onClick={() => setLang('en')}
-        aria-label="Switch to English"
-        aria-pressed={lang === 'en'}
-        className={flagClass('en')}
-      >
-        🇬🇧
-      </button>
+    <div className="flex">
+      {LANGS.map(({ code, label }) => (
+        <button
+          key={code}
+          type="button"
+          lang={code}
+          onClick={() => setLang(code)}
+          aria-label={label}
+          aria-pressed={lang === code}
+          className={`min-w-[44px] min-h-[44px] text-base transition-colors ${
+            lang === code ? 'font-bold text-white' : 'text-pine-pale hover:text-white'
+          }`}
+        >
+          {code === 'fr' ? 'Fr' : 'En'}
+        </button>
+      ))}
     </div>
   );
 }

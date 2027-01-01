@@ -1,63 +1,62 @@
-import { useState } from 'react'
-import './App.css'
+import { lazy, Suspense, useEffect } from 'react'
 import Navigation from './components/layout/Navigation'
 import Footer from './components/layout/Footer'
-import ScrollToTop from './components/common/ScrollToTop'
-import TrustedBy from './components/common/TrustedBy'
 import Hero from './pages/Hero'
 import Projects from './pages/Projects'
-import ProjectDetail from './pages/ProjectDetail'
+import Method from './pages/Method'
 import Skills from './pages/Skills'
-import WebCreation from './pages/WebCreation'
 import About from './pages/About'
-import ExperienceDetail from './pages/ExperienceDetail'
 import Contact from './pages/Contact'
+import { useHashRoute } from './hooks/useHashRoute'
+import { useLanguage } from './context/LanguageContext'
 import { useLocalizedProjects, useLocalizedAbout } from './hooks/useLocalizedData'
 
+const ProjectDetail = lazy(() => import('./pages/ProjectDetail'))
+const ExperienceDetail = lazy(() => import('./pages/ExperienceDetail'))
+
 function App() {
-  const [selectedProjectId, setSelectedProjectId] = useState(null);
-  const [selectedExperienceId, setSelectedExperienceId] = useState(null);
-  const projects = useLocalizedProjects();
-  const { timeline } = useLocalizedAbout();
+  const { page, id } = useHashRoute()
+  const { t, lang } = useLanguage()
+  const projects = useLocalizedProjects()
+  const { timeline } = useLocalizedAbout()
 
-  const selectedProject = selectedProjectId ? projects.find((p) => p.id === selectedProjectId) : null;
-  const selectedExperience = selectedExperienceId ? timeline.find((e) => e.id === selectedExperienceId) : null;
+  const project = page === 'projets' ? projects.find((p) => p.id === id) : null
+  const experience = page === 'parcours' ? timeline.find((e) => e.id === id) : null
+  const pageTitle = project?.title || experience?.organization
 
-  if (selectedProject) {
-    return (
-      <ProjectDetail
-        project={selectedProject}
-        onBack={() => setSelectedProjectId(null)}
-      />
-    );
-  }
-
-  if (selectedExperience) {
-    return (
-      <ExperienceDetail
-        experience={selectedExperience}
-        onBack={() => setSelectedExperienceId(null)}
-      />
-    );
-  }
+  useEffect(() => {
+    const role = lang === 'en' ? 'machine learning engineer' : 'ingénieur machine learning'
+    document.title = pageTitle ? `${pageTitle} | Emerick Lafortune` : `Emerick Lafortune, ${role}`
+  }, [pageTitle, lang])
 
   return (
-    <div className="min-h-screen bg-dark">
+    <>
       <Navigation />
-
-      <main>
-        <Hero />
-        <TrustedBy />
-        <Projects onSelectProject={(project) => setSelectedProjectId(project.id)} />
-        <Skills />
-        <About onSelectExperience={(experience) => setSelectedExperienceId(experience.id)} />
+      <main id="main">
+        {page === 'home' ? (
+          <>
+            <Hero />
+            <Projects />
+            <Method />
+            <Skills />
+            <About />
+          </>
+        ) : (
+          <Suspense fallback={<div className="min-h-screen" />}>
+            {project && <ProjectDetail key={id} project={project} />}
+            {experience && <ExperienceDetail key={id} experience={experience} />}
+            {!project && !experience && (
+              <div className="wrap py-24 min-h-[60vh]">
+                <h1 className="section-title">{t('not_found')}</h1>
+                <a href="#projects" className="link tap mt-4">{t('projectdetail_back_full')}</a>
+              </div>
+            )}
+          </Suspense>
+        )}
         <Contact />
-        <WebCreation />
       </main>
-
       <Footer />
-      <ScrollToTop />
-    </div>
+    </>
   )
 }
 

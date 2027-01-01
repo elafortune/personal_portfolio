@@ -17,7 +17,9 @@ npm run lint         # Run ESLint
 
 This is a **professional Data Scientist portfolio** built with a modular architecture. The site features:
 - Single-page application with smooth scroll navigation
-- 5 main sections: Hero, Projects, Skills, About, Contact
+- Home sections in order: Hero, Projects, Method, Skills, About, Contact
+- Home page facts and figures: `src/data/highlights.js` (each must match `projects.js`)
+- Detail pages use hash routes (`#/projets/<id>`, `#/parcours/<id>`), see `src/hooks/useHashRoute.js`
 - Project filtering and modal details
 - Responsive design (mobile-first)
 - Professional color scheme (blue, black, white) — blue is a deliberate, reserved accent (CTAs, active/hover states, single highlights), not a default applied everywhere
@@ -112,8 +114,8 @@ This is a **professional Data Scientist portfolio** built with a modular archite
 **Development Server**: Runs on port 5173 by default
 
 **Tailwind CSS**:
-- Custom color palette: `primary` (blue shades), `dark` (black shades), white
-- Custom components: `.btn-primary`, `.btn-secondary`
+- Custom color palette: `pine`, `sun`, `leaf`, `ink`, `muted`, `mist`, `line`, `before`; font Archivo
+- Custom components: `.wrap`, `.section-title`, `.btn-sun`, `.btn-outline`, `.link`, `.tap`
 - Configuration in `tailwind.config.js`
 - Base styles and animations in `src/index.css`
 - Utility classes: line-clamp, custom animations (fadeIn, slideIn, etc.)
@@ -179,11 +181,10 @@ This is a **professional Data Scientist portfolio** built with a modular archite
 ## Styling Guidelines
 
 ### Color Usage
-- **Background**: `bg-dark`, `bg-dark-light`, `bg-dark-lighter`
-- **Text**: `text-white` (primary), `text-gray-300/400/500` (secondary/neutral), `text-primary-400` (accent — reserved, see below)
-- **Borders**: `border-white/5` or `border-white/10` (default, neutral) — `border-primary-500/30`+ only on a genuinely highlighted/active element
-- **Buttons**: Use `.btn-primary` or `.btn-secondary` classes
-- **Blue discipline**: `primary-*` is reserved for things that must stand out — the main CTA, a hover/active/selected state, a single per-section highlight. Badges, labels, icons, static borders, and repeated same-role elements (stat numbers, section markers, category tags) default to white/gray. Never apply `primary-*` to more than one instance of a repeated element at the same time — if you're coloring 3+ things blue simultaneously on screen, it should probably be neutral instead.
+- **Hero, header, contact**: `bg-pine` with white text and `text-pine-pale`; wrap in `.on-pine` for the focus colour
+- **Measured results**: `sun` on pine, `leaf` on light backgrounds; baselines use `before` grey
+- **Page**: white, alternate sections in `bg-mist`, text `ink`, secondary text `muted`, borders `border-line`
+- Minimum text size 14px; no all-caps labels, emojis or proficiency percentages
 
 ### Responsive Patterns
 ```jsx

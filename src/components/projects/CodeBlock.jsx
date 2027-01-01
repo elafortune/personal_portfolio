@@ -11,18 +11,18 @@ SyntaxHighlighter.registerLanguage('bash', bash);
 const customStyle = {
   margin: 0,
   borderRadius: 0,
-  background: '#0d1117',
-  fontSize: '0.82rem',
+  background: '#12261F',
+  fontSize: '0.875rem',
   lineHeight: '1.6',
   padding: '1.5rem'
 };
 
 function CodeBlock({ title, language = 'python', snippet, description }) {
   return (
-    <div className="border border-white/10 rounded-xl overflow-hidden">
-      <div className="px-5 py-3 bg-dark-lighter border-b border-white/5 flex items-center justify-between">
-        <span className="text-white text-sm font-semibold">{title}</span>
-        <span className="text-xs font-mono bg-white/5 text-gray-300 px-2 py-0.5 rounded">
+    <div className="border border-line overflow-hidden">
+      <div className="px-5 py-3 bg-mist flex items-center justify-between">
+        <span className="font-semibold">{title}</span>
+        <span className="text-sm text-muted">
           {language}
         </span>
       </div>
@@ -31,15 +31,16 @@ function CodeBlock({ title, language = 'python', snippet, description }) {
           language={language}
           style={oneDark}
           customStyle={customStyle}
+          codeTagProps={{ style: { background: 'none' } }}
           showLineNumbers
-          lineNumberStyle={{ color: '#444', minWidth: '2.5em' }}
+          lineNumberStyle={{ color: '#7E968C', minWidth: '2.5em' }}
         >
           {snippet}
         </SyntaxHighlighter>
       </div>
       {description && (
-        <div className="px-5 py-4 bg-dark-lighter border-t border-white/5">
-          <p className="text-gray-400 text-sm leading-relaxed">{description}</p>
+        <div className="px-5 py-4">
+          <p className="text-muted text-base max-w-3xl">{description}</p>
         </div>
       )}
     </div>

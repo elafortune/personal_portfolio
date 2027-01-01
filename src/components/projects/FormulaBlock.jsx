@@ -24,19 +24,19 @@ function FormulaBlock({ name, latex, description }) {
   const paragraphs = description ? description.split('\n\n') : [];
 
   return (
-    <div className="border border-white/10 rounded-xl bg-dark-lighter overflow-hidden">
-      <div className="px-5 py-3 border-b border-white/5">
-        <span className="text-white text-sm font-mono font-semibold tracking-wide">
+    <div className="border border-line overflow-hidden">
+      <div className="px-5 py-3 bg-mist">
+        <span className="font-semibold">
           {name}
         </span>
       </div>
-      <div className="px-6 py-6">
+      <div className="px-5 py-6">
         <div
           ref={formulaRef}
-          className="text-white overflow-x-auto"
+          className="overflow-x-auto"
         />
         {paragraphs.length > 0 && (
-          <div className="text-gray-400 text-sm leading-relaxed mt-5 pt-4 border-t border-gray-700/50 space-y-3">
+          <div className="text-muted text-base leading-relaxed mt-5 max-w-3xl space-y-3">
             {paragraphs.map((para, i) => (
               <p
                 key={i}
