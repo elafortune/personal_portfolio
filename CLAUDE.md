@@ -19,7 +19,7 @@ This is a **professional Data Scientist portfolio** built with a modular archite
 - Single-page application with smooth scroll navigation
 - Home sections in order: Hero, Projects, Method, Skills, About, Contact
 - Home page facts and figures: `src/data/highlights.js` (each must match `projects.js`)
-- Two versions of the site: `/?profil=agents` (default) and `/?profil=vision`, set in `src/data/profiles.js`
+- Three versions of the site: `/` (both specialities, default), `/?profil=agents` and `/?profil=vision`, set in `src/data/profiles.js`
 - Detail pages use hash routes (`#/projets/<id>`, `#/parcours/<id>`), see `src/hooks/useHashRoute.js`
 - Project filtering and modal details
 - Responsive design (mobile-first)

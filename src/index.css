@@ -49,6 +49,10 @@
     @apply btn bg-sun text-ink hover:bg-white;
   }
 
+  .btn-leaf {
+    @apply btn bg-leaf text-white hover:bg-pine;
+  }
+
   .btn-outline {
     @apply btn border border-pine-pale/60 text-white hover:bg-pine-light;
   }

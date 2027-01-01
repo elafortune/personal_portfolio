@@ -14,9 +14,20 @@ function Hero() {
           <h1 className="text-[2.35rem] sm:text-5xl lg:text-[3.3rem] leading-[1.05]">{profile[lang].title}</h1>
           <p className="mt-6 text-lg leading-relaxed text-pine-pale max-w-[34rem]">{profile[lang].intro}</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <a href="#projects" className="btn-sun">{t('hero_see_projects')}</a>
+            {profile.groups ? (
+              profile.groups.map((group) => (
+                <a key={group.id} href={`#${group.id}`} className="btn-sun">{group[lang].name}</a>
+              ))
+            ) : (
+              <a href="#projects" className="btn-sun">{t('hero_see_projects')}</a>
+            )}
             <a href={`mailto:${aboutInfo.email}`} className="btn-outline">{t('hero_write')}</a>
           </div>
+          {!profile.groups && (
+            <a href={import.meta.env.BASE_URL} className="tap mt-3 text-pine-pale underline underline-offset-4 hover:text-white transition-colors">
+              {t('hero_overview')}
+            </a>
+          )}
           <div className="mt-10 flex items-center gap-4">
             <img src="/images/profile-480.webp" alt="" width="72" height="72" className="w-[72px] h-[72px] rounded-full object-cover" />
             <p className="leading-snug">
