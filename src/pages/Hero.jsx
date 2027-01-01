@@ -1,17 +1,18 @@
 import { useLanguage } from '../context/LanguageContext';
 import { useLocalizedAbout } from '../hooks/useLocalizedData';
+import { profile } from '../data/profiles';
 import GainsChart from '../components/home/GainsChart';
 
 function Hero() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { aboutInfo } = useLocalizedAbout();
 
   return (
     <section id="home" className="on-pine bg-pine text-white">
       <div className="wrap py-10 md:py-14 lg:py-16 grid lg:grid-cols-[1fr_1fr] gap-12 lg:gap-16 items-center">
         <div>
-          <h1 className="text-[2.35rem] sm:text-5xl lg:text-[3.3rem] leading-[1.05]">{t('hero_title')}</h1>
-          <p className="mt-6 text-lg leading-relaxed text-pine-pale max-w-[34rem]">{t('hero_intro')}</p>
+          <h1 className="text-[2.35rem] sm:text-5xl lg:text-[3.3rem] leading-[1.05]">{profile[lang].title}</h1>
+          <p className="mt-6 text-lg leading-relaxed text-pine-pale max-w-[34rem]">{profile[lang].intro}</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a href="#projects" className="btn-sun">{t('hero_see_projects')}</a>
             <a href={`mailto:${aboutInfo.email}`} className="btn-outline">{t('hero_write')}</a>

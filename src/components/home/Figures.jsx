@@ -1,4 +1,5 @@
 import { useLanguage } from '../../context/LanguageContext';
+import BeforeAfter from '../projects/BeforeAfter';
 
 const fmt = (n, lang) => n.toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR');
 
@@ -82,7 +83,60 @@ function VideoFigure({ t, lang }) {
   );
 }
 
+function GatewayFigure({ t }) {
+  return (
+    <ol className="space-y-1.5">
+      {t('fig_gateway_steps').map((step, i) => (
+        <li key={step} className="flex items-center gap-4 bg-white px-4 py-2.5 border-l-4 border-leaf">
+          <span className="font-semibold text-leaf tnum">{i + 1}</span>
+          {step}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function DocumentsFigure({ t, lang }) {
+  const [alone, text, direct] = t('fig_documents_rows');
+  return (
+    <Bars
+      lang={lang}
+      rows={[
+        { label: text, value: 20.4 },
+        { label: alone, value: 13 },
+        { label: direct, value: 6.5, kept: true },
+      ]}
+    />
+  );
+}
+
+function RlhfFigure({ t, lang }) {
+  return (
+    <>
+      <Bars
+        lang={lang}
+        rows={[
+          { label: 'DPO', value: 25 },
+          { label: t('fig_rlhf_base'), value: 20 },
+          { label: 'PPO', value: 15, kept: true },
+          { label: 'GRPO', value: 15, kept: true },
+        ]}
+      />
+      <p className="mt-4 text-sm text-muted">{t('fig_rlhf_note')}</p>
+    </>
+  );
+}
+
+const IMAGES = {
+  video: '/images/projects/visdrone-1000.webp',
+  twin: '/images/projects/twin-3d-1000.webp',
+};
+
 const FIGURES = {
+  gateway: GatewayFigure,
+  documents: DocumentsFigure,
+  rlhf: RlhfFigure,
+
   fraud: FraudFigure,
   recall: RecallFigure,
   claims: ClaimsFigure,
@@ -94,19 +148,20 @@ function Figure({ name }) {
   const Chart = FIGURES[name];
   return (
     <figure className="bg-mist">
-      {name === 'video' && (
+      {name === 'erase' && <BeforeAfter bare />}
+      {IMAGES[name] && (
         <img
-          src="/images/projects/visdrone-1000.webp"
-          alt={t('fig_video_alt')}
+          src={IMAGES[name]}
+          alt={t(`fig_${name}_alt`)}
           width="1000"
           height="562"
           loading="lazy"
-          className="w-full aspect-[2/1] object-cover"
+          className={`w-full object-cover ${name === 'video' ? 'aspect-[2/1]' : 'aspect-[16/10]'}`}
         />
       )}
       <div className="p-5 sm:p-7">
-        <figcaption className="font-semibold mb-5">{t(`fig_${name}`)}</figcaption>
-        <Chart t={t} lang={lang} />
+        <figcaption className={`font-semibold ${Chart ? 'mb-5' : ''}`}>{t(`fig_${name}`)}</figcaption>
+        {Chart && <Chart t={t} lang={lang} />}
       </div>
     </figure>
   );

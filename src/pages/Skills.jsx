@@ -1,7 +1,8 @@
 import { useLanguage } from '../context/LanguageContext';
 import { useLocalizedAbout } from '../hooks/useLocalizedData';
 import { experienceHref, projectHref } from '../hooks/useHashRoute';
-import { otherTools, shortTitle, skillGroups } from '../data/highlights';
+import { otherTools, shortTitle } from '../data/highlights';
+import { profile } from '../data/profiles';
 
 function Skills() {
   const { t, lang } = useLanguage();
@@ -12,7 +13,7 @@ function Skills() {
     <section id="skills" className="wrap py-16 md:py-24">
       <h2 className="section-title max-w-2xl">{t('skills_heading')}</h2>
       <ul className="mt-10 border-b border-line">
-        {skillGroups.map((group) => (
+        {profile.skills.map((group) => (
           <li key={group.en} className="border-t border-line py-5 grid md:grid-cols-[1fr_1.1fr_1.2fr] gap-x-8 gap-y-1">
             <h3 className="text-lg leading-snug">{group[lang]}</h3>
             <p className="text-muted">{group.tools}</p>

@@ -580,7 +580,7 @@ Le projet ne s'arrête pas au notebook : le pipeline est optimisé (quantificati
       'Suppression d\'objet totalement zero-shot (Florence-2 → CLIP → SAM 2 → SD 2 Inpainting), sans fine-tuning sur la tâche',
       'Désambiguïsation par reclassement CLIP validée à 75 %/25 % de confiance sur qualificatif spatial ambigu, généralisable à tout type de qualificatif',
       'Succès sémantique de la suppression mesuré quantitativement : score CLIP de présence de l\'objet passant de 0,987 à 0,001',
-      'torch.compile (UNet, reduce-overhead) : -88 % de latence en régime stable sur GPU dédié (6,02 s → 0,63 s pour 30 pas)',
+      'torch.compile (UNet, reduce-overhead) : -90 % de latence en régime stable sur GPU dédié (6,02 s → 0,63 s pour 30 pas)',
       'Benchmark qualité en 4 cas distincts (préservation du fond, plausibilité, succès sémantique, dérive de quantification), chacun avec sa métrique et sa référence propres',
       'Déployé et validé de bout en bout sur Hugging Face Spaces + ZeroGPU après diagnostic et correction de 6 incompatibilités réelles de cet environnement serverless'
     ],
@@ -640,7 +640,7 @@ Sur le UNet de diffusion, deux bibliothèques différentes (bitsandbytes, puis t
         },
         {
           title: 'torch.compile, et sa limite sous infrastructure serverless',
-          content: `torch.compile (mode reduce-overhead) sur le UNet donne -88 % de latence en régime stable sur GPU dédié (6,02 s → 0,63 s pour 30 pas de débruitage), le coût de compilation initial étant payé une seule fois via un warmup au démarrage du process plutôt que sur la première requête utilisateur.
+          content: `torch.compile (mode reduce-overhead) sur le UNet donne -90 % de latence en régime stable sur GPU dédié (6,02 s → 0,63 s pour 30 pas de débruitage), le coût de compilation initial étant payé une seule fois via un warmup au démarrage du process plutôt que sur la première requête utilisateur.
 
 Mais ce gain est incompatible avec Hugging Face Spaces ZeroGPU (GPU partagé, alloué par des processus éphémères à chaque appel) : le cache de compilation ne survit jamais d'un appel à l'autre, donc torch.compile y recompilerait à chaque requête au lieu d'une seule fois plus lent qu'en mode eager, jamais amorti. Détecté et désactivé automatiquement selon l'environnement de déploiement : le même code se comporte différemment selon la cible d'hébergement, une décision explicite plutôt qu'un compromis subi.`
         }
@@ -745,7 +745,7 @@ def generate_inpaint(image, dilated_mask, prompt, negative_prompt,
           language: 'python',
           snippet: `# torch.compile recompilerait a CHAQUE requete sous ZeroGPU (processus
 # ephemeres, cache de compilation non persistant) - detecte et desactive
-# automatiquement. Gain mesure sur GPU dedie : -88% en regime stable.
+# automatiquement. Gain mesure sur GPU dedie : -90% en regime stable.
 if IS_ZERO_GPU:
     print("[pipeline] ZeroGPU detecte : torch.compile desactive.")
 else:

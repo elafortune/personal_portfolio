@@ -1,7 +1,7 @@
 import { useLanguage } from '../context/LanguageContext';
 import { useLocalizedProjects } from '../hooks/useLocalizedData';
 import { projectHref } from '../hooks/useHashRoute';
-import { featuredProjects, otherProjects } from '../data/highlights';
+import { profile } from '../data/profiles';
 import Figure from '../components/home/Figures';
 
 function Projects() {
@@ -11,11 +11,11 @@ function Projects() {
 
   return (
     <section id="projects" className="wrap py-16 md:py-24">
-      <h2 className="section-title">{t('work_title')}</h2>
+      <h2 className="section-title">{profile[lang].workTitle}</h2>
       <p className="mt-3 text-lg text-muted">{t('work_intro')}</p>
 
       <div className="mt-10 md:mt-14 space-y-14 md:space-y-20">
-        {featuredProjects.map((item) => {
+        {profile.featured.map((item) => {
           const text = item[lang];
           const { liveUrl, githubUrl } = byId(item.id);
           return (
@@ -47,7 +47,7 @@ function Projects() {
 
       <h3 className="mt-20 md:mt-28 mb-5 text-2xl md:text-[1.75rem]">{t('more_title')}</h3>
       <ul className="border-b border-line">
-        {otherProjects.map((item) => (
+        {profile.others.map((item) => (
           <li key={item.id} className="border-t border-line">
             <a
               href={projectHref(item.id)}

@@ -8,6 +8,7 @@ import Skills from './pages/Skills'
 import About from './pages/About'
 import Contact from './pages/Contact'
 import { useHashRoute } from './hooks/useHashRoute'
+import { profile } from './data/profiles'
 import { useLanguage } from './context/LanguageContext'
 import { useLocalizedProjects, useLocalizedAbout } from './hooks/useLocalizedData'
 
@@ -25,8 +26,7 @@ function App() {
   const pageTitle = project?.title || experience?.organization
 
   useEffect(() => {
-    const role = lang === 'en' ? 'machine learning engineer' : 'ingénieur machine learning'
-    document.title = pageTitle ? `${pageTitle} | Emerick Lafortune` : `Emerick Lafortune, ${role}`
+    document.title = pageTitle ? `${pageTitle} | Emerick Lafortune` : `Emerick Lafortune, ${profile[lang].role}`
   }, [pageTitle, lang])
 
   return (
@@ -36,10 +36,11 @@ function App() {
         {page === 'home' ? (
           <>
             <Hero />
+            {profile.missionsFirst && <About part="missions" />}
             <Projects />
             <Method />
             <Skills />
-            <About />
+            <About part={profile.missionsFirst ? 'background' : 'all'} />
           </>
         ) : (
           <Suspense fallback={<div className="min-h-screen" />}>

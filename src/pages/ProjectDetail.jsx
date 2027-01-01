@@ -19,7 +19,7 @@ function ProjectDetail({ project }) {
   const sections = SECTIONS.filter((s) => project[s.field]);
   const featured = featuredProjects.find((p) => p.id === project.id);
   const other = otherProjects.find((p) => p.id === project.id);
-  const result = featured ? featured[lang].value : other?.[lang].result;
+  const result = (featured?.[lang].value) ?? other?.[lang].result;
 
   useEffect(() => {
     const observer = new IntersectionObserver(

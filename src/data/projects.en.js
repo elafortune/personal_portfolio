@@ -582,7 +582,7 @@ The project doesn't stop at the notebook: the pipeline is optimized (quantizatio
       'Fully zero-shot object removal (Florence-2 → CLIP → SAM 2 → SD 2 Inpainting), with no task-specific fine-tuning',
       'CLIP-reranking disambiguation validated at 75%/25% confidence on an ambiguous spatial qualifier, generalizable to any type of qualifier',
       'Semantic success of the removal measured quantitatively: CLIP object-presence score dropping from 0.987 to 0.001',
-      'torch.compile (UNet, reduce-overhead): -88% latency in steady state on dedicated GPU (6.02s → 0.63s for 30 steps)',
+      'torch.compile (UNet, reduce-overhead): -90% latency in steady state on dedicated GPU (6.02s → 0.63s for 30 steps)',
       'Quality benchmark across 4 distinct cases (background preservation, plausibility, semantic success, quantization drift), each with its own metric and reference',
       'Deployed and validated end to end on Hugging Face Spaces + ZeroGPU after diagnosing and fixing 6 real incompatibilities in that serverless environment'
     ],
@@ -642,7 +642,7 @@ On the diffusion UNet, two different libraries (bitsandbytes, then torchao, test
         },
         {
           title: "torch.compile, and its limit under serverless infrastructure",
-          content: `torch.compile (reduce-overhead mode) on the UNet gives -88% latency in steady state on a dedicated GPU (6.02s → 0.63s for 30 denoising steps), with the initial compilation cost paid only once via a warmup at process startup rather than on the first user request.
+          content: `torch.compile (reduce-overhead mode) on the UNet gives -90% latency in steady state on a dedicated GPU (6.02s → 0.63s for 30 denoising steps), with the initial compilation cost paid only once via a warmup at process startup rather than on the first user request.
 
 But this gain is incompatible with Hugging Face Spaces ZeroGPU (shared GPU, allocated to ephemeral processes on each call): the compilation cache never survives across calls, so torch.compile would recompile on every request instead of once, slower than eager mode, never amortized. Detected and automatically disabled based on the deployment environment: the same code behaves differently depending on the hosting target, an explicit decision rather than an imposed trade-off.`
         }
@@ -747,7 +747,7 @@ def generate_inpaint(image, dilated_mask, prompt, negative_prompt,
           language: 'python',
           snippet: `# torch.compile would recompile on EVERY request under ZeroGPU
 # (ephemeral processes, non-persistent compilation cache) - detected
-# and automatically disabled. Gain measured on dedicated GPU: -88% in steady state.
+# and automatically disabled. Gain measured on dedicated GPU: -90% in steady state.
 if IS_ZERO_GPU:
     print("[pipeline] ZeroGPU detected: torch.compile disabled.")
 else:

@@ -1,6 +1,7 @@
 import { useLanguage } from '../context/LanguageContext';
-import { projectHref } from '../hooks/useHashRoute';
-import { methodPoints, shortTitle } from '../data/highlights';
+import { experienceHref, projectHref } from '../hooks/useHashRoute';
+import { shortTitle } from '../data/highlights';
+import { profile } from '../data/profiles';
 
 function Method() {
   const { t, lang } = useLanguage();
@@ -13,12 +14,12 @@ function Method() {
           <p className="mt-3 text-lg text-muted">{t('method_intro')}</p>
         </div>
         <ul className="grid sm:grid-cols-2 gap-x-10 gap-y-10">
-          {methodPoints.map((point) => (
-            <li key={point.id}>
+          {profile.method.map((point) => (
+            <li key={point.en.title}>
               <h3 className="text-xl leading-snug">{point[lang].title}</h3>
               <p className="mt-2 text-muted">{point[lang].proof}</p>
-              <a href={projectHref(point.id)} className="link tap mt-1" aria-label={`${t('method_link')} : ${shortTitle(point.id, lang)}`}>
-                {t('method_link')}
+              <a href={point.project ? projectHref(point.project) : experienceHref(point.experience)} className="link tap mt-1" aria-label={point.project ? `${t('method_link')} : ${shortTitle(point.project, lang)}` : undefined}>
+                {t(point.project ? 'method_link' : 'path_detail')}
               </a>
             </li>
           ))}

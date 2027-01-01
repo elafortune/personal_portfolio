@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 
-function BeforeAfter() {
+function BeforeAfter({ bare = false }) {
   const { t } = useLanguage();
   const [position, setPosition] = useState(75);
 
   return (
-    <figure className="max-w-2xl">
+    <div className="max-w-2xl">
       <div className="relative aspect-[640/466] overflow-hidden select-none has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-leaf">
         <img src="/images/projects/object-removal-after.webp" alt="" className="absolute inset-0 w-full h-full object-cover" />
         <img
@@ -34,8 +34,8 @@ function BeforeAfter() {
           className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize touch-pan-y"
         />
       </div>
-      <figcaption className="mt-3 text-base text-muted">{t('compare_caption')}</figcaption>
-    </figure>
+      {!bare && <p className="mt-3 text-base text-muted">{t('compare_caption')}</p>}
+    </div>
   );
 }
 

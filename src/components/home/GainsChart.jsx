@@ -1,4 +1,4 @@
-import { measuredGains } from '../../data/highlights';
+import { profile } from '../../data/profiles';
 import { projectHref } from '../../hooks/useHashRoute';
 import { useLanguage } from '../../context/LanguageContext';
 
@@ -17,10 +17,10 @@ function GainsChart() {
         </p>
       </div>
       <ul>
-        {measuredGains.map((row, i) => {
+        {profile.gains.map((row, i) => {
           const text = row[lang];
           return (
-            <li key={row.id} className="border-t border-pine-light">
+            <li key={row.key} className="border-t border-pine-light">
               <a href={projectHref(row.id)} className="group grid grid-cols-[1fr_auto] gap-x-5 py-3 -mx-3 px-3 hover:bg-pine-light transition-colors">
                 <span className="min-w-0">
                   <span className="block text-[0.95rem] leading-snug mb-2">
@@ -37,7 +37,7 @@ function GainsChart() {
                     <span><span className="sr-only">{t('gains_after')} </span>{text.after}</span>
                   </span>
                 </span>
-                <span className="self-center w-[4.9rem] text-right text-2xl font-semibold text-sun tnum whitespace-nowrap">{text.effect}</span>
+                <span className="self-center w-[5.5rem] text-right text-[1.35rem] font-semibold text-sun tnum whitespace-nowrap">{text.effect}</span>
               </a>
             </li>
           );
